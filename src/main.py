@@ -5186,7 +5186,7 @@ class SettingsTab(QWidget):
                       "and pass it on — the licence is the GNU GPL.")
 
         v.addWidget(_hint(f"Macronaut {version.__version__} · "
-                          "© 2026 Gerben van Poucke · GPL-3.0-or-later"))
+                          "© 2026 gtjevptje · GPL-3.0-or-later"))
 
         lic = _btn("Licence", tip="Read the GNU General Public License")
         tpn = _btn("Third-party notices",

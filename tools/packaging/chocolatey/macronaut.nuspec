@@ -7,7 +7,7 @@
     <id>macronaut</id>
     <version>2.3.7</version>
     <title>Macronaut</title>
-    <authors>Gerben van Poucke</authors>
+    <authors>gtjevptje</authors>
     <owners>gtjevptje</owners>
     <projectUrl>https://gtjevptje.github.io/Macronaut/</projectUrl>
     <projectSourceUrl>https://github.com/gtjevptje/Macronaut</projectSourceUrl>
@@ -17,7 +17,7 @@
     <iconUrl>https://raw.githubusercontent.com/gtjevptje/Macronaut/main/src/assets/macronaut_icon_256.png</iconUrl>
     <licenseUrl>https://github.com/gtjevptje/Macronaut/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <copyright>Gerben van Poucke</copyright>
+    <copyright>gtjevptje</copyright>
     <tags>macronaut auto-clicker autoclicker macro-recorder mouse-recorder keyboard-macro automation image-recognition ocr no-code foss gpl</tags>
     <summary>Open-source auto clicker and macro recorder that reacts to the screen.</summary>
     <description><![CDATA[Macronaut is an open-source (GPL-3.0) Windows automation tool that sits between a plain auto clicker and AutoHotkey.

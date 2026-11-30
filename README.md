@@ -261,7 +261,7 @@ withheld.
 ## Licence
 
 **Free software, under the GNU General Public License v3.0 or later.**
-Copyright © 2026 Gerben van Poucke. `SPDX-License-Identifier: GPL-3.0-or-later`
+Copyright © 2026 gtjevptje. `SPDX-License-Identifier: GPL-3.0-or-later`
 
 Run it, read it, change it, pass it on. The one obligation is that a modified
 version you distribute — as source or as a built `.exe` — comes with its changes
