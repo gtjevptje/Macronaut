@@ -211,12 +211,12 @@ def _pro_example() -> flow.FlowGraph:
     # next thing the app tells them. Saying which half these steps *belong to*
     # is true in both worlds; saying what they cost is not.
     note = "\n".join((
-        "Example — watching the screen",
+        "Example — reacting to the screen",
         "Clicking and typing happen on a timer. Steps that look at the screen "
         "and decide what to do — here Wait for text, and the Loop around it — "
         "are what make Macronaut more than a clicker.",
         "",
-        "This one watches for the word “Done” for two minutes and stops when "
+        "This one checks for the word “Done” for two minutes and stops when "
         "it sees it. It only looks; it clicks nothing. Double-click it to "
         "watch for something else.",
     ))
@@ -277,13 +277,13 @@ STARTERS = (
     ("Click once every 30 seconds", _keep_awake),
     ("Type a block of text", _typer),
     ("Press a key 50 times", _key_repeat),
-    ("Example - watch the screen", _pro_example),
+    ("Example - react to the screen", _pro_example),
 )
 
 # The one starter outside the free tier, named once so a test, the library and
 # the README cannot disagree about which it is. Anything counting
 # "automations you can run" counts `free_starters()`, never `STARTERS`.
-PRO_EXAMPLE = "Example - watch the screen"
+PRO_EXAMPLE = "Example - react to the screen"
 
 
 def free_starters() -> tuple:

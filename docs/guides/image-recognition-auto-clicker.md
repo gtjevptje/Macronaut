@@ -4,8 +4,8 @@ An ordinary auto clicker clicks a position. The moment the button is somewhere
 else, it clicks empty space. Macronaut can find the button by what it looks like,
 wait for it to appear, and click it where it actually is.
 
-**In one sentence:** you show it a picture of the button; it watches the screen
-until that picture appears, then clicks it.
+**In one sentence:** you show it a picture of the button; it reacts to the screen:
+when that picture appears, it clicks it.
 
 ## How to set it up
 

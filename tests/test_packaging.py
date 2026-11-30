@@ -985,3 +985,37 @@ def test_the_publish_step_actually_calls_the_url_check():
         "the URL check runs before the release is created, so it can only ever "
         "report a 404")
 
+
+
+def test_the_chocolatey_package_describes_the_same_download_as_scoop():
+    """The Chocolatey package is the third hand-kept copy of version, URL and
+    SHA-256. Same mistake to catch as above: one bumped, one forgotten, and the
+    stale one is what a moderator sees. Checked against Scoop, which the test
+    above already ties to winget."""
+    choco = os.path.join(ROOT, "tools", "packaging", "chocolatey")
+    nuspec_file = os.path.join(choco, "macronaut.nuspec")
+    install_file = os.path.join(choco, "tools", "chocolateyinstall.ps1")
+    scoop_file = os.path.join(ROOT, "tools", "packaging", "scoop", "macronaut.json")
+    if not (os.path.isfile(nuspec_file) and os.path.isfile(scoop_file)):
+        pytest.skip("packaging/ is not in this checkout")
+
+    with open(scoop_file, encoding="utf-8") as fh:
+        scoop = json.load(fh)
+    s_arch = scoop["architecture"]["64bit"]
+    with open(nuspec_file, encoding="utf-8") as fh:
+        nuspec = fh.read()
+    with open(install_file, encoding="utf-8") as fh:
+        install = fh.read()
+
+    m = re.search(r"<version>([^<]+)</version>", nuspec)
+    assert m and m.group(1) == scoop["version"], (
+        f"chocolatey says {m and m.group(1)}, scoop says {scoop['version']}")
+    url = re.search(r"url64bit\s*=\s*'([^']+)'", install)
+    digest = re.search(r"checksum64\s*=\s*'([0-9a-fA-F]+)'", install)
+    assert url and url.group(1) == s_arch["url"], "chocolatey points at a different file"
+    assert digest and digest.group(1).lower() == s_arch["hash"].lower(), (
+        "chocolatey carries a different SHA-256 for the same download")
+    assert re.search(rf"releases/tag/v{re.escape(scoop['version'])}<", nuspec), (
+        "the release-notes link names another version")
+    # Macronaut reacts to the screen; the description must say so, not "watches".
+    assert not re.search(r"watch(es|ing)? the screen|waits for the screen", nuspec, re.I)

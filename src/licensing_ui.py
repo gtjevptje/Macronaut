@@ -212,7 +212,7 @@ class UpgradeDialog(QDialog):
             v.addWidget(why)
 
         what = _hint(
-            "Pro adds the steps that let a script watch the screen and decide "
+            "Pro adds the steps that let a script react to the screen and decide "
             "what to do — Wait for image, Wait for text, Wait for pixel, "
             # ⚠ "variables" was in this list and is deliberately not any more.
             # `flow.py` implements `set_var` and the `var` condition, but no

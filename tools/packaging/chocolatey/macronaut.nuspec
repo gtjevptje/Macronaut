@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chocolatey package for Macronaut. Keep the version, URL and checksum in
+     step with tools/packaging/scoop/macronaut.json and the newest winget
+     manifest; tests/test_packaging.py checks that they agree. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>macronaut</id>
+    <version>2.3.7</version>
+    <title>Macronaut</title>
+    <authors>Gerben van Poucke</authors>
+    <owners>gtjevptje</owners>
+    <projectUrl>https://gtjevptje.github.io/Macronaut/</projectUrl>
+    <projectSourceUrl>https://github.com/gtjevptje/Macronaut</projectSourceUrl>
+    <packageSourceUrl>https://github.com/gtjevptje/Macronaut/tree/main/tools/packaging/chocolatey</packageSourceUrl>
+    <bugTrackerUrl>https://github.com/gtjevptje/Macronaut/issues</bugTrackerUrl>
+    <docsUrl>https://github.com/gtjevptje/Macronaut#readme</docsUrl>
+    <iconUrl>https://raw.githubusercontent.com/gtjevptje/Macronaut/main/src/assets/macronaut_icon_256.png</iconUrl>
+    <licenseUrl>https://github.com/gtjevptje/Macronaut/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <copyright>Gerben van Poucke</copyright>
+    <tags>macronaut auto-clicker autoclicker macro-recorder mouse-recorder keyboard-macro automation image-recognition ocr no-code foss gpl</tags>
+    <summary>Open-source auto clicker and macro recorder that reacts to the screen.</summary>
+    <description><![CDATA[Macronaut is an open-source (GPL-3.0) Windows automation tool that sits between a plain auto clicker and AutoHotkey.
+
+It opens as an ordinary auto clicker: choose the interval, the button and how many clicks, then press Start, or press F8 in any window.
+
+For anything longer, the Advanced view is a node-based script editor:
+
+- Steps are nodes and wires are the order, with loops, jumps and a found / not-found branch on every check.
+- A script reacts to the screen: it can wait for an image (OpenCV template matching), for text (Windows OCR) or for a pixel colour, then click it where it actually is.
+- The recorder writes editable steps, so one wrong click is one step to fix.
+- Input through standard Windows input, SendInput scancodes or the Interception driver; every held key is released when a run ends, stops or crashes.
+- Hotkeys to launch scripts, a run log per step, five ready-made scripts.
+
+No account, no ads, no tracking (crash reports are sent only if you say yes).
+
+### Package notes
+
+- This package installs the portable `Macronaut.exe` and adds a Start Menu shortcut. Scripts and settings live in `%USERPROFILE%\.macronaut` and survive upgrades and uninstalls.
+- The exe is not code-signed yet, so Windows SmartScreen may warn the first time it starts.
+- Macronaut can also update itself from GitHub Releases; `choco upgrade macronaut` works as well.
+]]></description>
+    <releaseNotes>https://github.com/gtjevptje/Macronaut/releases/tag/v2.3.7</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

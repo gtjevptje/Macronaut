@@ -1,12 +1,12 @@
 {
-    "version": "2.3.6",
+    "version": "2.3.7",
     "description": "Auto clicker and visual macro recorder. Records mouse and keyboard, replays it as editable steps.",
     "homepage": "https://gtjevptje.github.io/Macronaut/",
     "license": "GPL-3.0-or-later",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/gtjevptje/Macronaut/releases/download/v2.3.6/Macronaut.exe",
-            "hash": "fd23f4afb8e431a33a7ec2c27dbdf50af4c8e38dd96beeb84c93e64eefae495c"
+            "url": "https://github.com/gtjevptje/Macronaut/releases/download/v2.3.7/Macronaut.exe",
+            "hash": "8e29cbb3d0b1d04566dd166745128f162b243af6afa0039048393937fb601f78"
         }
     },
     "bin": "Macronaut.exe",

@@ -5144,7 +5144,7 @@ class SettingsTab(QWidget):
             note = ("Clicking, typing, dragging, scrolling and waiting are "
                     "free and always will be, in scripts of up to "
                     f"{entitlements.FREE_MAX_STEPS} steps.\n\nPro adds the "
-                    "steps that watch the screen and decide what to do — "
+                    "steps that react to the screen and decide what to do — "
                     "Wait for image, Wait for text, Wait for pixel, If / Else, "
                     "Loop, variables and Go to — and removes the step limit. "
                     f"{licensing_ui.PRICE}, once. {licensing_ui.TERMS}")
