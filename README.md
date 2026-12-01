@@ -42,7 +42,7 @@ It is made for ordinary users, not programmers: a safe, transparent way to stop 
 
 1. **It opens as a plain auto-clicker.** Interval, button, how many times, where.
    Press Start. If that is all you came for, you are finished on this screen.
-2. **5 scripts are already in the library** — a clicker that stops
+2. **6 scripts are already in the library** — a clicker that stops
    after a set number of clicks, one that clicks every 30 seconds to keep a
    session awake, one that types a block of text. Open one and press Play.
    Nothing to set up first.
@@ -174,6 +174,8 @@ One job, start to finish, with the exact steps in Macronaut:
 | [Auto clicker with image recognition](docs/guides/image-recognition-auto-clicker.md) | [A Pulover's Macro Creator alternative that is still updated](docs/guides/pulovers-macro-creator-alternative.md) |
 | [OP Auto Clicker alternative](docs/guides/op-auto-clicker-alternative.md) | |
 
+Everything else, screen by screen, is in the **[user manual](docs/manual/README.md)**: [getting started](docs/manual/getting-started.md) · [the node builder](docs/manual/advanced-node-builder.md) · [Detect](docs/manual/detect.md) · [hotkeys](docs/manual/hotkeys.md) · [troubleshooting](docs/manual/troubleshooting.md).
+
 ## Questions people ask
 
 ### I just want an auto-clicker. Do I have to learn the node thing?
@@ -186,7 +188,7 @@ Yes, all of it. There is no trial, no watermark, no account, no advertising and 
 
 ### Do I have to build everything myself?
 
-No. It arrives with 5 automations already built and waiting in the library — an auto-clicker, a clicker that stops after a set number of clicks, one that clicks once every 30 seconds to keep a session awake, one that types a block of text for you, and one that presses a key over and over. None of them need setting up: open one and press Play. Each carries a note on the canvas saying what it does and which part to change.
+No. It arrives with 6 automations already built and waiting in the library — an auto-clicker, a clicker that stops after a set number of clicks, one that clicks once every 30 seconds to keep a session awake, one that types a block of text for you, one that presses a key over and over, and an example that reacts to the screen. None of them need setting up: open one and press Play. Each carries a note on the canvas saying what it does and which part to change.
 
 ### How is this different from AutoHotkey?
 

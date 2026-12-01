@@ -325,7 +325,7 @@ def test_the_page_counts_the_starters_the_app_actually_ships(name):
         return re.search(r"\b%d\b[^.\n]{0,80}\b(scripts?|automations?)\b" % n,
                          text, re.I)
 
-    free = len(starters.free_starters())
+    free = len(starters.runnable_starters())
     assert _counts(free), (
         f"{name} no longer tells a visitor how many ready-made scripts they "
         f"get ({free})")

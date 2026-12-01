@@ -304,6 +304,17 @@ def free_starters() -> tuple:
                  if entitlements.runs_on_free(build()))
 
 
+def runnable_starters() -> tuple:
+    """The starters a user can run in this build: every one while
+    `entitlements.ENFORCED` is off, only `free_starters()` once it is on.
+    This is the number the README and the site name (1 December 2026: they
+    said 5 while the library held 6)."""
+    import entitlements
+    if not entitlements.ENFORCED:
+        return tuple(name for name, _build in STARTERS)
+    return free_starters()
+
+
 def build_all() -> dict:
     """{name: FlowGraph} — every starter, built. Used by the tests."""
     return {name: build() for name, build in STARTERS}
