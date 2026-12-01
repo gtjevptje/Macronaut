@@ -32,6 +32,12 @@ you, a ⭐ on this repository is what helps other people find it.</sub></p>
 
 <p align="center"><img alt="A Macronaut script on the canvas: steps as boxes, wired together in the order they run" src="docs/hero.png" width="100%"></p>
 
+## What Macronaut is
+
+Macronaut takes repetitive mouse and keyboard work off your hands on Windows, without writing code. At its simplest it is an auto clicker with an interval and a stop hotkey. For longer jobs, you record what you do once and Macronaut turns it into a readable list of steps: edit them, add waits, loops and conditions that react to what is on the screen, and run it again whenever you need it. Scripts are plain JSON files that you own, can read and can back up.
+
+It is made for ordinary users, not programmers: a safe, transparent way to stop doing the same clicks by hand, whether that is data entry, form filling, testing, idle games or other routine work that strains your hands and wrists. Everything runs on your PC. There is no account and no usage tracking; the only network traffic is an update check, and crash reports that are sent only after you have seen what is in them and said yes.
+
 ## The first two minutes
 
 1. **It opens as a plain auto-clicker.** Interval, button, how many times, where.

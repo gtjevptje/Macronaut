@@ -9,7 +9,7 @@ recording into a list of steps you can fix one at a time.
 
 1. Open Macronaut and press **Record a script**.
 2. Do the task once: clicks, typing, key presses, scrolling.
-3. Press **F8** (or **Esc**) to stop. The recording is saved as a script.
+3. Press **F8** (or **Esc**) to stop. The steps land on the canvas; press **Save** to keep them as a script.
 4. Press **Play** to run it. Set **Repeat** to run it more than once.
 
 ## Fix one step instead of recording again
