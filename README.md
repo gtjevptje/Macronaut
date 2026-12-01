@@ -156,6 +156,18 @@ script can do. Every feature on this page is in the download.
 - Always-on-top mode, system tray icon, dark and light themes
 - Light when idle: about 0.1% of one CPU core while it sits waiting (measured on 2.3.5)
 
+## Guides
+
+One job, start to finish, with the exact steps in Macronaut:
+
+| For games | For everyday work |
+|---|---|
+| [An auto clicker for idle games](docs/guides/idle-game-auto-clicker.md) | [A free macro recorder for Windows 10 and 11](docs/guides/macro-recorder.md) |
+| [An auto clicker for Minecraft: AFK fishing, farms and held clicks](docs/guides/minecraft-auto-clicker.md) | [A free auto typer for Windows](docs/guides/auto-typer.md) |
+| [Auto key presser](docs/guides/auto-key-presser.md) | [A free mouse jiggler for Windows](docs/guides/mouse-jiggler.md) |
+| [Auto clicker with image recognition](docs/guides/image-recognition-auto-clicker.md) | [A Pulover's Macro Creator alternative that is still updated](docs/guides/pulovers-macro-creator-alternative.md) |
+| [OP Auto Clicker alternative](docs/guides/op-auto-clicker-alternative.md) | |
+
 ## Questions people ask
 
 ### I just want an auto-clicker. Do I have to learn the node thing?

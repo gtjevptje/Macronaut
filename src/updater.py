@@ -208,6 +208,58 @@ def is_folder_build() -> bool:
         return False
 
 
+# An empty file of this name beside Macronaut.exe marks the Microsoft Store
+# build. Put it in the MSIX folder next to the exe; nothing else changes.
+STORE_MARKER = "macronaut.store"
+
+_APPMODEL_ERROR_NO_PACKAGE = 15700  # what an unpackaged process gets
+_ERROR_INSUFFICIENT_BUFFER = 122
+
+
+def _has_package_identity() -> bool:
+    """True when Windows runs this process as an installed MSIX package.
+
+    `GetCurrentPackageFullName` answers APPMODEL_ERROR_NO_PACKAGE for an
+    ordinary process, and "buffer too small" for a packaged one when asked
+    with a zero-length buffer. Anything else (no such API, not Windows) is
+    treated as unpackaged.
+    """
+    try:
+        fn = ctypes.windll.kernel32.GetCurrentPackageFullName
+    except (AttributeError, OSError):
+        return False
+    length = ctypes.c_uint32(0)
+    try:
+        rc = fn(ctypes.byref(length), None)
+    except OSError:
+        return False
+    return rc in (0, _ERROR_INSUFFICIENT_BUFFER)
+
+
+def store_managed() -> bool:
+    """True for the Microsoft Store build, where the Store does the updating.
+
+    An MSIX install lives read-only in WindowsApps and Store policy forbids an
+    app replacing itself, so this build must never check, download or swap.
+    Told apart by `STORE_MARKER` beside the frozen .exe, or by the process
+    having a package identity (any MSIX install, marker or not).
+    """
+    if not is_frozen():
+        return False
+    try:
+        if (_self_path().resolve().parent / STORE_MARKER).is_file():
+            return True
+    except OSError:
+        pass
+    return _has_package_identity()
+
+
+def _refuse_in_store_build(what: str) -> None:
+    if store_managed():
+        raise UpdateError(f"This copy is updated by the Microsoft Store; "
+                          f"it does not {what} itself.")
+
+
 def current_exe() -> Optional[Path]:
     """The .exe to replace, or None when running from source."""
     return Path(sys.executable).resolve() if is_frozen() else None
@@ -428,7 +480,11 @@ def check(current: str = version.__version__,
     Raises UpdateError on a network/manifest problem so a *manual* "Check now"
     can report why. The automatic startup check swallows it — a user offline, or
     behind a proxy, must never get a popup every launch.
+
+    The Store build always answers None, without touching the network.
     """
+    if store_managed():
+        return None
     info = parse_manifest(fetch_manifest(url, timeout))
     return info if version.is_newer(info.version, current) else None
 
@@ -584,6 +640,7 @@ def download(info: UpdateInfo,
     polled so a UI can abort a slow download. A failed or cancelled download
     leaves nothing behind.
     """
+    _refuse_in_store_build("download updates for")
     # ⚠ Chosen here rather than by the caller. Every caller today hands over
     # whatever `check()` returned, and the question "which asset can this copy
     # actually install" is answered by the running build, not by the UI. Doing
@@ -657,6 +714,7 @@ def apply(staged: Path, target: Optional[Path] = None, relaunch: bool = True) ->
     The caller must quit promptly afterwards: the new process is already waiting
     for this PID to disappear before it can replace the file.
     """
+    _refuse_in_store_build("replace")
     if not staged.exists():
         raise UpdateError("The downloaded update is missing.")
     if not verify_signature(staged):

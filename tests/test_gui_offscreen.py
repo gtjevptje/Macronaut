@@ -5998,3 +5998,26 @@ def test_close_nodes_get_one_s_bend_not_a_zigzag(qapp, gap):
         xs = [p.x() for p in pts]
         assert xs == sorted(xs), pts
         assert len(pts) <= 4, pts
+
+
+def test_the_store_build_says_the_store_updates_it(main_mod, monkeypatch):
+    """The Microsoft Store build: Settings says where updates come from and the
+    check controls are off, since `updater.check()` always answers None there."""
+    from PySide6.QtWidgets import QLabel
+    monkeypatch.setattr(main_mod.updater, "is_frozen", lambda: True)
+    monkeypatch.setattr(main_mod.updater, "store_managed", lambda: True)
+    tab = main_mod.SettingsTab(main_mod.SettingsManager())
+    texts = [lab.text() for lab in tab.findChildren(QLabel)]
+    assert any("Microsoft Store" in t for t in texts)
+    assert not tab._upd_check_btn.isEnabled()
+    assert not tab._upd_auto.isEnabled()
+    assert not tab._upd_auto_dl.isEnabled()
+
+
+def test_an_ordinary_build_keeps_its_update_controls(main_mod, monkeypatch):
+    from PySide6.QtWidgets import QLabel
+    monkeypatch.setattr(main_mod.updater, "is_frozen", lambda: True)
+    monkeypatch.setattr(main_mod.updater, "store_managed", lambda: False)
+    tab = main_mod.SettingsTab(main_mod.SettingsManager())
+    assert not any("Microsoft Store" in lab.text() for lab in tab.findChildren(QLabel))
+    assert tab._upd_check_btn.isEnabled()

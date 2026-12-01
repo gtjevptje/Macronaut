@@ -5034,6 +5034,13 @@ class SettingsTab(QWidget):
         if not updater.is_frozen():
             v.addWidget(_hint("You're running from source, so updates only report "
                               "what's available — use git pull to update."))
+        elif updater.store_managed():
+            # The Microsoft Store build: the Store installs updates, so the
+            # controls below would only ever say "up to date".
+            v.addWidget(_hint("This copy came from the Microsoft Store, "
+                              "which installs its updates."))
+            for w in (self._upd_check_btn, self._upd_auto, self._upd_auto_dl):
+                w.setEnabled(False)
 
         self._upd_ctl = updater_ui.UpdateController(self)
         self._upd_ctl.result.connect(self._on_update_result)

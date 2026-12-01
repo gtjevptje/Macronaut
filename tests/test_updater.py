@@ -756,3 +756,78 @@ def test_when_the_rollback_also_fails_the_message_can_be_acted_on(tmp_path,
         + message)
     assert "Macronaut.exe" in message, (
         "the message does not say what to rename it back to")
+
+
+# â”€â”€ Store build: the Microsoft Store does the updating â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# An MSIX install sits read-only in WindowsApps and the Store replaces it, so
+# the Store build must never check, download or swap. The build is told apart
+# by a marker file beside the .exe (`updater.STORE_MARKER`) or by the process
+# having a package identity.
+def _store_build(monkeypatch, tmp_path, marker=True):
+    exe = tmp_path / "Macronaut.exe"
+    exe.write_bytes(b"MZ")
+    if marker:
+        (tmp_path / updater.STORE_MARKER).write_text("")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(updater, "_self_path", lambda: exe)
+    monkeypatch.setattr(updater, "_has_package_identity", lambda: False)
+    return exe
+
+
+def test_an_ordinary_build_is_not_store_managed(monkeypatch, tmp_path):
+    _store_build(monkeypatch, tmp_path, marker=False)
+    assert updater.store_managed() is False
+
+
+def test_the_marker_beside_the_exe_makes_a_store_build(monkeypatch, tmp_path):
+    _store_build(monkeypatch, tmp_path)
+    assert updater.store_managed() is True
+
+
+def test_a_marker_is_ignored_when_running_from_source(monkeypatch, tmp_path):
+    _store_build(monkeypatch, tmp_path)
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    assert updater.store_managed() is False
+
+
+def test_a_package_identity_makes_a_store_build(monkeypatch, tmp_path):
+    _store_build(monkeypatch, tmp_path, marker=False)
+    monkeypatch.setattr(updater, "_has_package_identity", lambda: True)
+    assert updater.store_managed() is True
+
+
+def test_this_test_process_has_no_package_identity():
+    # The real ctypes call, not a stub: a plain python.exe is never packaged.
+    assert updater._has_package_identity() is False
+
+
+def test_a_store_build_never_asks_github(monkeypatch, tmp_path):
+    _store_build(monkeypatch, tmp_path)
+    def must_not_run(*a, **k):
+        raise AssertionError("a Store build fetched the update manifest")
+    monkeypatch.setattr(updater, "fetch_manifest", must_not_run)
+    assert updater.check(current="0.0.1") is None
+
+
+def test_a_store_build_refuses_to_download_or_swap(monkeypatch, tmp_path):
+    exe = _store_build(monkeypatch, tmp_path)
+    info = updater.UpdateInfo(version="9.9.9", url="https://example.com/x.exe",
+                              sha256="0" * 64, size=1)
+    with pytest.raises(UpdateError, match="Microsoft Store"):
+        updater.download(info)
+    with pytest.raises(UpdateError, match="Microsoft Store"):
+        updater.apply(exe, target=exe, relaunch=False)
+
+
+def test_the_background_worker_reports_nothing_in_a_store_build(monkeypatch, tmp_path):
+    # The call site every check goes through (startup and "Check now").
+    import updater_ui
+    _store_build(monkeypatch, tmp_path)
+    monkeypatch.setattr(updater, "fetch_manifest",
+                        lambda *a, **k: _manifest(version="99.0.0"))
+    w = updater_ui._Worker(download=True)
+    got = []
+    w.result.connect(got.append)
+    w.staged.connect(lambda p: got.append(("staged", p)))
+    w.run()
+    assert got == [None]
