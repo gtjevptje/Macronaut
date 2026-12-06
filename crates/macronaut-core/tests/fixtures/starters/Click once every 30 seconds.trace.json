@@ -1,0 +1,17 @@
+{
+ "status": "done",
+ "actions": [
+  [
+   "n3",
+   true,
+   "Auto-click Left · 30s"
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "action",
+  "run_end"
+ ]
+}

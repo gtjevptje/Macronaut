@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/macronaut-core", "crates/macronaut-app", "crates/macronaut-engine", "crates/macronaut-shell", "crates/macronaut-vision", "crates/macronaut-win"]
+
+[workspace.package]
+version = "2.5.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+authors = ["gtjevptje"]
+repository = "https://github.com/gtjevptje/Macronaut"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "1"
+thiserror = "2"
+tracing = "0.1"
+windows = "0.101"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
+
+# Dependencies are not stepped through; leaving their debug info out keeps
+# the build folder small and the link fast.
+[profile.dev.package."*"]
+debug = false
+
+# Template matching is a hot inner loop; at opt-level 1 one 640 x 480 search
+# takes seconds, which made the self-test's unit test the slowest by far.
+[profile.dev.package.macronaut-vision]
+opt-level = 3

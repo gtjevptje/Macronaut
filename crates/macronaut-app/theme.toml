@@ -1,0 +1,1087 @@
+# Macronaut canvas + theme. The values match the 2.3.7 look.
+# Units: canvas geometry is in SCENE units (= px at zoom 1.0). Font sizes are
+# POINT sizes (pt), as 2.3.7 set them; see [fonts].
+# Colours: "#rrggbb" or "#rrggbbaa".
+
+[meta]
+default_theme = "cosmic"            # (DEFAULT_THEME)
+theme_order = ["cosmic", "cosmic_deep", "cosmic_soft", "graphite", "graphite_deep", "graphite_soft", "ember", "ember_deep", "ember_soft"]   # picker order: three families of three
+
+# ---------------------------------------------------------------------------
+# Colours that do NOT change with the theme
+# ---------------------------------------------------------------------------
+[fixed_colors]
+header_ink = "#0b0e14"              # (text on every coloured header band / terminal bar / frame title + note)
+port_true = "#22c55e"
+port_false = "#ef4444"
+port_body = "#a855f7"
+port_error = "#ef4444"
+held_keys = "#f97316"               # (HELD_COL: left stripe + border of a node whose keys are still down)
+retry_badge = "#f59e0b"             # (on-error / retry badge text)
+delay_badge = "#22b8cf"             # (pre-delay "⏱ 1.5 s" badge text)
+thumb_missing = "#f59e0b"           # ("missing" inside an empty thumbnail well)
+frame_default = "#64748b"           # (FRAME_DEF_COL, comment box without a tint)
+trash_bg = "#3a1d22"
+trash_border = "#ef4444"            # (2px dashed)
+trash_glyph = "#ef4444"
+trash_hover_bg = "#ef4444"          # (border 2px solid same colour)
+trash_hover_glyph = "#ffffff"
+screen_tray_idle = "#6366f1"        # the tray mouse at rest
+screen_tray_running = "#22c55e"     # while a run goes
+screen_tray_ink = "#0e1016"         # outline, split and wheel
+screen_overlay_text = "#ffffff"     # overlay text
+screen_region_border = "#89b4fa"    # the click region's border
+screen_capture_border = "#f9e2af"   # capture / search-area border
+screen_crosshair = "#ffffff"        # the point and colour pickers' crosshair
+screen_crosshair_shadow = "#000000" # under the crosshair, half strength
+screen_chip_bg = "#000000b4"        # behind the coordinates and the loupe
+screen_match_pass = "#22c55e"       # box when the match passes
+screen_match_fail = "#f59e0b"       # box when it falls short
+
+# Header colour per family. Shared by canvas node headers AND the Add-node
+# palette buttons' 4px left border.
+[family_colors]
+click = "#3b82f6"
+type = "#22b8cf"
+wait = "#14b8a6"
+detect = "#ec4899"
+if = "#f59e0b"
+loop = "#a855f7"
+goto = "#6b7a99"
+end = "#ef4444"
+start = "#22c55e"
+comment = "#64748b"                 # (palette button only; frames use [fixed_colors].frame_default, same value)
+# legacy node types, render-only (old saved files):
+set_var = "#06b6d4"
+label = "#64748b"
+legacy_comment = "#475569"
+# reroute header colour = theme `edge` colour
+
+# User tints from the node/frame right-click "Colour" submenu, in menu order;
+# stored as node.data["color"]. Replaces the header colour (nodes) or the
+# frame colour.
+[[tints]]
+name = "Rose"
+hex = "#f43f5e"
+[[tints]]
+name = "Amber"
+hex = "#f59e0b"
+[[tints]]
+name = "Lime"
+hex = "#84cc16"
+[[tints]]
+name = "Emerald"
+hex = "#10b981"
+[[tints]]
+name = "Sky"
+hex = "#0ea5e9"
+[[tints]]
+name = "Indigo"
+hex = "#6366f1"
+[[tints]]
+name = "Violet"
+hex = "#a855f7"
+[[tints]]
+name = "Slate"
+hex = "#64748b"
+
+# ---------------------------------------------------------------------------
+# Fonts
+# ---------------------------------------------------------------------------
+[fonts]
+# Widgets (QSS):
+ui_family = ["Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "system-ui", "Arial", "sans-serif"]
+ui_size_px = 15
+# The canvas paints with QFont() = the QApplication default font, which the QSS
+# does NOT change (QSS styles widgets only). On Windows that is the system UI
+# font (Segoe UI, 9pt) -- NOT measured on Windows here: offscreen it reported
+# "Sans Serif" 9pt. Emoji in titles fall back to the system emoji font.
+canvas_family = "Segoe UI"          # assumption: not measured on Windows
+node_title_pt = 9                   # (bold)
+node_title_bold = true
+terminal_label_pt = 9               # (bold)
+node_summary_pt = 9                 # (regular)
+port_label_pt = 8                   # (bold)
+retry_badge_pt = 8                  # (inherits the port-label font: 8pt BOLD)
+delay_badge_pt = 8                  # (regular)
+thumb_missing_pt = 8
+thumb_caption_pt = 7
+frame_title_pt = 9                  # (bold)
+frame_note_pt = 9                   # (regular, word-wrapped)
+trash_glyph_px = 24                 # (27 on hover)
+bold_weight = 700                   # Qt QFont.setBold(True) = Weight.Bold = 700
+
+# ---------------------------------------------------------------------------
+# Canvas geometry and feel
+# ---------------------------------------------------------------------------
+[canvas]
+# background
+grid = 26                           # (GRID: dot spacing AND snap step)
+grid_style = "dots"                 # (drawPoints, round cap)
+grid_min_dot_px = 13.0              # (step doubles 26,52,104.. until step*zoom >= 13)
+grid_max_step_mult = 64             # (step stops doubling at 26*64)
+grid_dot_width_at_step = 2.2        # (dot pen width = 2.2 * step/26, scene units)
+well_shade_px = 14                  # (top inner shadow, viewport space, gradient alpha->0)
+well_radius = 10                    # (QWidget#canvasWell border-radius; 1px border well_edge)
+scene_rect_initial = [-2000.0, -2000.0, 4000.0, 4000.0]   # (x, y, w, h)
+scene_grow_margin = 1200
+scrollbar_thickness = 10
+scrollbar_handle_radius = 3
+scrollbar_handle_min = 30
+min_view_height = 220
+
+# nodes
+node_w = 184
+header_h = 26
+node_h = 82                         # (HEADER_H + 16 + 2*20; actual = max(82, 26+16+ports*20))
+node_h_per_port = 20
+terminal_h = 30                     # (Start / End are one bar)
+reroute_d = 22                      # (circle; ellipse inset 2)
+node_radius = 10                    # (also terminals)
+node_border_w = 1.0
+node_border_w_selected = 2.0        # (also when keys are held)
+terminal_border_darker = 140        # (QColor.darker(140) of the bar colour, 1px)
+reroute_fill_darker = 160           # (fill = colour.darker(160); ring 2px, 3px accent when selected)
+held_stripe_w = 3
+title_x = 8
+title_pad_total = 16                # (title width = 184-16, elided right)
+title_sep = "  ·  "                 # ("{icon} {base} · {name}")
+summary_rect = [10.0, 30.0, 164.0, 22.0]    # (x=10, y=HEADER_H+4, w=NODE_W-20, h=22; left, vcenter, elided)
+port_label_rect_x = 100             # (NODE_W-84, w 72, h 18 centred on port y, right-aligned)
+port_label_rect_w = 72
+badge_rect_y_from_bottom = 18       # (rect x=10 w=164 h=16; retry left, delay right)
+thumb_w = 76
+thumb_h = 32
+thumb_left = 10
+thumb_top = 30
+thumb_radius = 4
+caption_left = 92
+caption_h = 20
+lod_text = 0.42                     # (below this zoom: no text, thumbs or badges)
+
+# ports
+port_r = 6
+port_ring_w = 2                     # (ring in node_bg; node_selected on hover)
+port_in_pos = "left edge, y = h/2"
+port_out_pos = "right edge, y = header_h + gap*(i+1), gap = (h-header_h)/(n+1); terminal/reroute y = h/2"
+# resulting y for h=82: 1 port -> 54.0; 2 ports -> 44.67, 63.33. Terminals: 15.
+
+# wires
+edge_w = 2.0
+edge_w_selected = 3.0               # (colour = node_selected)
+edge_color_rule = "colour of the source port (out/done=muted, true=green, false=red, body=purple, error=red)"
+edge_hit_width = 14
+bezier_min_dx = 40                  # (direct wire: cubic, ctrl = p1+(dx,0), p2-(dx,0))
+bezier_dx_frac = 0.5                # (dx = max(40, |x2-x1|*0.5))
+route_stub = 26.0
+route_corner_r = 12.0               # (quadratic corner rounding of the routed polyline)
+route_gap = 24.0
+route_obstacle_pad = 6
+route_lane_extras = [0.0, 40.0, 90.0, 160.0, 260.0, 380.0]
+route_max_cols = 4
+route_reach = 560.0
+route_quick_lane_below = 70.0       # (mid-drag backward wire lane)
+route_async_min_wires = 150
+route_slice_s = 0.008
+temp_wire_w = 2                     # (dashed, node_selected colour, always a bezier)
+z_frame_base = -5.0                 # (z = -5 - w*h/1e6)
+z_edge = 0
+z_node = 1
+z_port = 3
+z_temp_wire = 5
+
+# frames (comment boxes)
+frame_def_w = 420.0
+frame_def_h = 260.0
+frame_min_w = 180.0
+frame_min_h = 120.0
+frame_title_h = 26.0
+frame_grip = 18.0
+frame_note_max_h = 66.0             # (+10 padding)
+frame_radius = 12
+frame_fill_alpha = 38               # (of the frame colour, 0..255)
+frame_fill_alpha_selected = 58
+frame_border_w = 1.5                # (selected: 2, node_selected)
+frame_title_x = 10
+frame_note_rect = "x=12, y=TITLE_H-4, w=w-24, wrapped"
+frame_grip_strokes = [0.0, 5.0, 10.0]   # (3 diagonal 2px lines, inset 3)
+frame_wrap_pad = 34.0               # (plus TITLE_H on top)
+
+# run state
+progress_h = 4.0                    # (bar along node bottom, clipped to rounded rect)
+progress_cap = 0.96
+progress_fill = "node header colour"
+shimmer_w_frac = 0.28
+shimmer_hz = 0.9
+anim_interval_ms = 33
+running_highlight = "running node is SELECTED (accent 2px border)"
+
+# interaction
+zoom_step = 1.15                    # (per wheel event, sign only; magnitude ignored)
+zoom_max = 3.0                      # (checked BEFORE scaling -> can reach 3.0*1.15)
+zoom_min_default = 0.25
+zoom_min_hard = 0.02
+zoom_min_fit_factor = 0.8           # (min = max(0.02, min(0.25, fit*0.8)))
+zoom_anchor = "under_mouse"
+wheel_scrolls = false               # (wheel only zooms)
+fit_padding = 40
+fit_max = 1.0
+pan_button = "left on empty canvas" # (closed-hand cursor, 1:1 with mouse)
+pan_click_threshold = 4             # (manhattan px; below = click = clear selection)
+drag_threshold = 6                  # (manhattan px, node drag)
+rconnect_threshold = 6              # (manhattan px, right-drag wiring)
+marquee = "ctrl+left drag"
+marquee_click_max = 4               # (w<4 and h<4 => ctrl+click toggles node)
+snap_on_drag = true                 # (every position snaps to grid while dragging)
+paste_offset = 52                   # (GRID*2, both axes)
+auto_place_dx = 60                  # (new palette node at prev.x + 184 + 60, centred on prev)
+record_col_dx = 240                 # (recorded chain starts max(x)+240, y=-20)
+record_row_dy = 104
+trash_size = 58
+trash_margin = 18                   # (bottom-right of viewport)
+trash_radius = 15
+
+# layout constants of the script builder tool (not the app)
+layout_col = 234.0
+layout_row = 182.0
+battery_row = 104.0
+battery_w = 14
+layout_frame_pad = 26.0
+layout_frame_header = 54.0
+
+# ---------------------------------------------------------------------------
+# The shell around the canvas: title bar, action row, palette, drawers, bars.
+# These are DESIGN DECISIONS of the 2.5 remaster, not
+# measurements. Lengths in px at 100 % scale, times in seconds, fractions 0..1.
+# Read through `Design::s`; `SHELL_NUMBERS` in theme.rs lists every key.
+# ---------------------------------------------------------------------------
+[shell]
+# window
+start_w = 1280                      # first-launch inner size
+start_h = 780
+min_w = 560                         # Advanced face minimum
+min_h = 380
+window_radius = 8                   # rounded corners of the frameless window
+resize_grip = 6                     # edge band that resizes the window
+# the three bars
+title_h = 40
+action_h = 52
+bottom_h = 52
+# one rhythm: multiples of 4
+pad = 16                            # outer margin of the body
+gap_xs = 4
+gap_s = 8
+gap_m = 12
+gap_l = 16
+gap_xl = 24
+control_h = 32                      # bottom bar, dialogs, fields
+control_h_big = 44                  # the auto-clicker's Start
+control_h_mid = 36                  # Record, Play
+radius_card = 10                    # cards and panels (= node cards)
+radius_control = 8                  # buttons and fields
+# type (px)
+font_body = 12                      # one body size everywhere
+font_control = 13                   # labels of 32 px buttons and fields
+font_section = 11
+font_primary = 14
+font_title = 13
+section_letter_spacing = 1.2
+# icons
+icon = 16
+icon_big = 20
+logo = 22
+title_btn_w = 46                    # minimise / maximise / close hit width
+title_icon_btn_w = 40               # the gear
+# palette
+palette_w = 200
+palette_btn_h = 40
+palette_stripe_w = 4
+palette_gap = 6
+# the auto-clicker chip and drawer
+clicker_chip_h = 40
+clicker_drawer_w = 420
+clicker_label_w = 64                # the "Button / Where / Repeat" column
+clicker_field_w = 44                # h, m, s
+clicker_field_ms_w = 52             # ms
+clicker_field_xy_w = 64             # X, Y
+clicker_field_count_w = 88          # the repeat count
+clicker_field_stop_w = 92           # Stop after
+# run log
+runlog_tab_w = 28
+runlog_panel_w = 320
+# bottom bar
+speed_chip_w = 48
+speed_field_w = 76
+# finish
+shadow_y = 8
+shadow_blur = 24
+shadow_alpha = 0.25                 # black; none in light themes
+hover_lighten = 0.06
+press_darken = 0.06
+focus_ring_w = 2
+disabled_alpha = 0.45
+backdrop_alpha = 0.5                # the dimmed canvas behind a centred panel
+badge_h = 20                        # the hotkey badge
+# motion (s)
+hover_s = 0.12
+slide_in_s = 0.18
+slide_out_s = 0.16
+toast_s = 3.0
+toast_fade_s = 0.2
+pulse_period_s = 1.6
+# overlays
+panel_h = 440
+confirm_w = 380
+toast_h = 36
+# speed
+speed_min = 0.1                     # (_dspin 0.1 .. 50.0, step 0.1)
+speed_max = 50.0
+speed_step = 0.1
+speed_chips = [0.5, 1.0, 2.0, 5.0]
+# finer points
+font_hint = 13                      # the action row's hint line
+font_heading = 16                   # titles of panels and drawers
+icon_small = 12                     # chevrons
+icon_empty = 32                     # the icon of an empty state
+mark = 18                           # checkbox and radio
+badge_pad = 6                       # inside a hotkey badge, each side
+hover_border = 0.55                 # how far a hovered border moves toward the accent
+ink_flip_luminance = 0.55           # fills brighter than this get dark ink
+focus_ring_gap = 1                  # between a control and its focus ring
+pulse_alpha_min = 0.18              # the running Play/Stop glow, dimmest
+pulse_alpha_max = 0.5               # and brightest
+slide_offset = 16                   # how far a panel rises while it opens
+clicker_start_share = 0.6           # Start's share of the Start / Stop row
+rename_w = 240
+confirm_h = 160
+# library lane: library, settings drawer, help
+library_key_field_w = 150           # hotkey fields
+library_launcher_key_w = 120        # launcher key field
+library_region_field_w = 96         # click region X / Y / W / H
+library_number_w = 120              # travel speed, typing speed, gaps
+library_blacklist_row_h = 26
+library_blacklist_buttons_w = 168   # Add and Remove beside the key field
+library_swatch_h = 92               # a theme swatch card with its name
+library_swatch_label_h = 24
+library_heading_font = 20           # Settings heading 20 px
+library_viewer_w = 720              # legal window 720 x 560
+library_viewer_h = 560
+library_question_w = 440            # questions with three buttons or a list
+library_capture_h = 236             # the Capture Hotkey dialog
+library_capture_key_h = 60          # min height 60
+library_capture_font = 24           # 18 pt bold
+library_help_w = 620                # the Help panel
+library_help_h = 560
+library_panel_w = 700               # the Library (2.3.7 min 620 x 500)
+library_panel_h = 560
+library_search_w = 240              # search max 240 px
+library_sort_w = 168
+library_row_h = 34                  # row 34 px
+library_menu_w = 160                # the row context menu
+editors_panel_w = 600               # every node editor: one width, so the family lines up
+editors_label_w = 150               # the label column of every editor row
+editors_num_w = 96                  # X / Y and counts
+editors_dur_w = 130                 # duration fields
+editors_small_w = 90                # confidence, tolerance
+editors_combo_w = 260               # Action, Mode, Condition dropdowns
+editors_speed_w = 236               # speed fields whose zero reads as words
+editors_hex_w = 110                 # the pixel colour's hex field
+editors_preview_w = 240             # the click-point picker
+editors_preview_h = 150
+editors_result_h = 150              # the text test's result area
+editors_text_rows = 3               # the Type text box: fewest lines
+editors_text_rows_max = 8           # and most before it scrolls
+editors_prompt_w = 460              # the Name and Delay before prompts
+editors_comment_rows = 9
+editors_node_settings_w = 620             # Node settings
+editors_node_settings_check_w = 196       # its checkbox column
+# the runner lane: run state on the canvas, run log rows
+runner_flash_s = 0.45               # how long the wire just taken stays lit
+runner_mark = 16                    # the tick / cross disc on a finished or failed node
+runner_log_row_h = 20               # one run log line
+runner_frame_s = 0.033              # how often the window looks at a running run (anim_interval_ms)
+# the router lane: canvas chrome that 2.3.7 did not have as a number
+router_node_icon = 12               # the painted type icon in a node header
+router_disabled_alpha = 0.45        # a disabled node's header and border
+router_scene_half = 2000            # (scene rect -2000..2000 before growing)
+router_menu_w = 200                 # the canvas right-click menus
+startup_update_w = 480             # the update dialog (min width 460)
+startup_heading = 20               # "Macronaut <v> is available"
+startup_notes_h = 200              # release notes, at most this tall
+startup_consent_w = 520            # the crash consent (body 460 wide)
+startup_viewer_w = 720             # the crash report viewer
+startup_viewer_h = 520             # the crash report viewer
+startup_star_w = 460               # the star question
+startup_answer_w = 150             # "No thanks" / "Yes, send reports" minimum
+# the screen lane: overlays, match preview, hotkeys, tray
+screen_dim_region = 90              # black alpha over the desktop
+screen_dim_capture = 110            # black alpha over the desktop while capturing
+screen_dim_point = 60               # black alpha over the desktop while picking a spot
+screen_point_text_alpha = 200       # the pick-a-spot text
+screen_region_title_pt = 16         # bold
+screen_region_label_pt = 11         # the <w> x <h> label (bold)
+screen_capture_title_pt = 15        # bold
+screen_capture_label_pt = 10        # bold
+screen_point_title_pt = 13          # the pick-a-spot title
+screen_coords_pt = 10               # the live coordinates and the loupe's hex
+screen_border = 2                   # the dragged region's border
+screen_label_dx = 5                 # label at (x+5, max(y-6, 14))
+screen_label_dy = 6
+screen_label_min_y = 14
+screen_crosshair_gap = 8            # the crosshair's gap around the pointer
+screen_chip_pad_x = 8               # the coordinates chip
+screen_chip_pad_y = 4
+screen_loupe_radius = 7             # pixels each side of the one under the pointer
+screen_loupe_zoom = 8               # each pixel this many points wide
+screen_loupe_gap = 16               # from the pointer to the chip and loupe
+screen_loupe_text_h = 32            # the loupe's swatch and hex row
+screen_match_box = 3                # the found box in the preview
+screen_settle_s = 0.3               # the window out of the way before a grab
+screen_guard_s = 0.25               # the window guard's check
+# the polish lane: the finish shared by every screen
+polish_button_min_w = 72            # narrowest text-only button, so OK / Yes / No match Cancel
+polish_highlight = 0.18             # the lit top edge inside a filled button: its fill this much lighter
+# the intro lane: the opening flourish (times in seconds from the first frame; 1.1 s in all)
+intro_logo = 120                    # the helmet at the centre, px
+intro_logo_from = 0.86              # its scale on the first frame
+intro_logo_in_s = 0.45              # its ease-out entrance
+intro_ring_from_s = 0.12            # the orbit's sweep starts
+intro_ring_s = 0.58                 # and takes this long
+intro_ring_rx = 112                 # the orbit's half width
+intro_ring_ry_share = 0.30          # its half height as a share of the width
+intro_ring_tilt = -14               # degrees
+intro_ring_w = 1.75                 # its line
+intro_satellite_r = 3.5             # the green satellite
+intro_dots_from_s = 0.15            # the first grid dot lights
+intro_dots_s = 0.40                 # the lighting reaches the edge
+intro_dot_pop_s = 0.18              # one dot flares and settles
+intro_dots_radius = 280             # how far out the grid lights
+intro_dot_r = 1.3                   # a dot's radius
+intro_word_from_s = 0.35            # the name fades in
+intro_word_s = 0.30
+intro_word_pt = 22                  # bold
+intro_word_spacing = 1.0            # extra space between its letters
+intro_word_gap = 16                 # from the helmet to the name
+intro_word_rise = 8                 # the name rises this far into place
+intro_exit_from_s = 0.85            # the layer starts to fade away
+intro_exit_s = 0.25                 # and is gone
+intro_first_frame_s = 1.5           # a first frame later than this was out of sight: no opening
+# the settings2 lane: the Settings & Stats drawer with its category rail
+settings2_drawer_w = 660            # the drawer: rail plus a 480 px section
+settings2_rail_w = 152              # the category rail with names
+settings2_rail_icon_w = 48          # the rail with icons only
+settings2_rail_names_from = 600     # a drawer at least this wide shows the names
+settings2_rail_row_h = 36           # one rail entry
+settings2_label_w = 150             # the label column of a row
+settings2_label_share = 0.36        # and at most this share of a narrow section
+settings2_list_rows = 3             # launcher and blacklist rows before their list scrolls
+settings2_tile_h = 64               # a Statistics tile: value over label
+settings2_tile_font = 22
+settings2_tile_min_w = 84           # narrower than this, the five tiles take two rows
+settings2_history_row_h = 30        # one run in the history
+settings2_history_min_h = 120       # the history list never shrinks below this
+
+# ---------------------------------------------------------------------------
+# Port labels (drawn right-aligned beside output ports, in the port's colour;
+# "out" has no label)
+# ---------------------------------------------------------------------------
+[port_labels]
+true = "✓ true"
+false = "✗ false"
+body = "↻ body"
+done = "done"
+error = "⚠ error"
+
+# ---------------------------------------------------------------------------
+# Node kinds. header = key in [family_colors] (a user tint overrides it).
+# Example bodies: the one-line summary each node shows.
+# ---------------------------------------------------------------------------
+[node_kinds.start]
+type = "start"
+display = "Start"                   # ("start".title)
+icon = "▶"
+header = "start"
+shape = "terminal"
+inputs = []
+outputs = ["out"]
+example_body = ""                   # terminal bar: label only "▶  Start"
+
+[node_kinds.end]
+type = "end"
+display = "End"
+icon = "⏹"
+header = "end"
+shape = "terminal"
+inputs = ["in"]
+outputs = []
+example_body = ""
+
+[node_kinds.click]
+type = "action"
+kinds = ["click", "autoclick"]      # (unknown kinds default to click family)
+display = "Click"
+icon = "🖱"
+header = "click"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Left click (640,360)"   # autoclick: "Auto-click Left · 10 CPS"
+unset_body = "not set yet"
+
+[node_kinds.move]
+type = "action"
+kinds = ["move"]
+display = "Move"
+icon = "🖱"
+header = "click"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Move to (640,360)"
+
+[node_kinds.scroll]
+type = "action"
+kinds = ["scroll"]
+display = "Scroll"
+icon = "🖱"
+header = "click"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Scroll ↓ 3"
+
+[node_kinds.drag]
+type = "action"
+kinds = ["drag"]
+display = "Drag"
+icon = "🖱"
+header = "click"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Drag (100,200) → (300,200) · 0.4 s"
+
+[node_kinds.type]
+type = "action"
+kinds = ["key", "combo", "text"]
+display = "Type"
+icon = "⌨"
+header = "type"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Key: CTRL+S"        # text: 'Type: "hello"' ; "Hold down: W"; "Release: W"
+
+[node_kinds.wait]
+type = "action"
+kinds = ["wait"]
+display = "Wait"
+icon = "⏱"
+header = "wait"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Wait 1.5 s"         # + format_duration
+
+[node_kinds.detect]
+type = "action"
+kinds = ["wait_image", "wait_text", "wait_pixel"]
+display = "Detect"
+icon = "🔍"
+header = "detect"
+shape = "card"
+inputs = ["in"]
+outputs = ["out", "error"]          # (error port labelled "⚠ error")
+example_body = 'Text "Victory"'     # image kind shows a 76x32 thumbnail instead
+image_caption = "click"             # ("click ×2" for double)
+
+[node_kinds.if]
+type = "if"
+display = "If / Else"
+icon = "❓"
+header = "if"
+shape = "card"
+inputs = ["in"]
+outputs = ["true", "false"]
+example_body = 'text "Victory"'     # minus leading "If "
+
+[node_kinds.loop]
+type = "loop"
+display = "Loop"
+icon = "🔁"
+header = "loop"
+shape = "card"
+inputs = ["in"]
+outputs = ["body", "done"]
+example_body = "Repeat 5×"          # ("Loop forever", "While …", "Until …")
+
+[node_kinds.goto]
+type = "goto"
+display = "Goto"                    # ("goto".title; palette/menu say "Go to")
+icon = "↪️"
+header = "goto"
+shape = "card"
+inputs = ["in"]
+outputs = []
+example_body = "Go to ➜ start"
+
+[node_kinds.reroute]
+type = "reroute"
+display = ""                        # drawn as a 22px dot, no text
+header = "edge"                     # theme edge colour
+shape = "dot"
+inputs = ["in"]
+outputs = ["out"]
+example_body = ""
+
+[node_kinds.frame]
+type = "frame"
+display = "Comment"                 # (title fallback), palette
+icon = "💬"                         # (palette icon)
+header = "comment"                  # [fixed_colors].frame_default unless tinted
+shape = "frame"
+inputs = []
+outputs = []
+example_body = "first line of text = title; rest = note in the header band"
+
+[node_kinds.set_var]
+legacy = true                       # render-only
+type = "set_var"
+display = "Set Var"                 # "set_var".replace("_"," ").title
+icon = "🔢"
+header = "set_var"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "count += 1"
+
+[node_kinds.label]
+legacy = true
+type = "label"
+display = "Label"
+icon = "🏷"
+header = "label"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "Label: loop"
+
+[node_kinds.comment]
+legacy = true
+type = "comment"
+display = "Comment"
+icon = "💬"
+header = "legacy_comment"
+shape = "card"
+inputs = ["in"]
+outputs = ["out"]
+example_body = "(its text)"
+
+# ---------------------------------------------------------------------------
+# Themes. App palette tokens, then the canvas colours 2.3.7 derived from
+# each palette.
+# ---------------------------------------------------------------------------
+[themes.cosmic]
+label = "Cosmic"
+light = false   # (light = CURRENT_THEME == "daylight")
+# -- app palette tokens
+bg = "#0a0818"
+panel = "#15122c"
+panel2 = "#1d1840"
+hover = "#272052"
+border = "#3a2f7a"
+text = "#ece9fb"
+muted = "#a79fd4"
+accent = "#8b5cf6"
+accent_hover = "#a279f8"
+accent_press = "#7548e0"
+accent_text = "#ffffff"
+input_bg = "#100d24"
+canvas = "#0c0a1e"
+well_edge = "#2a2357"
+green = "#2fd3a4"
+green_hover = "#49ddb4"
+red = "#ff5a6a"
+red_hover = "#ff7682"
+amber = "#f5b14b"
+amber_hover = "#ffc266"
+sel_bg = "#2e2566"
+handle = "#443a86"
+# -- canvas colours, derived from the palette
+canvas_bg = "#0c0a1e"   # (pal.canvas)
+node_bg = "#15122c"   # (pal.panel)
+node_border = "#3a2f7a"   # (pal.border)
+node_selected = "#8b5cf6"   # (pal.accent)
+node_text = "#ece9fb"   # (pal.text)
+node_subtext = "#a79fd4"   # (pal.muted)
+edge = "#716b94"   # (mix muted->canvas 0.35)
+grid_dot = "#2a225a"   # (mix border->canvas 0.35)
+progress_trough = "#221f38"   # (mix panel->text 0.06)
+thumb_well_bg = "#100d24"   # (inputBg, panel2 on light)
+port_out = "#a79fd4"   # (muted)
+port_done = "#a79fd4"   # (muted)
+port_in = "#b4b1c4"   # (mix text->canvas 0.25)
+reroute = "#716b94"   # (= edge)
+well_shade = "#00000078"   # (black, alpha 14 light / 120 dark)
+scrollbar_handle = "#3a2f7a"   # (NODE_BORDER)
+scrollbar_handle_hover = "#a79fd4"   # (SUB_COL)
+
+[themes.graphite]
+label = "Graphite"
+light = false   # (light = CURRENT_THEME == "daylight")
+# -- app palette tokens
+bg = "#15171c"
+panel = "#1e2128"
+panel2 = "#262a33"
+hover = "#2e333d"
+border = "#333845"
+text = "#edeff3"
+muted = "#99a1b0"
+accent = "#4f8cff"
+accent_hover = "#6fa0ff"
+accent_press = "#3d77e6"
+accent_text = "#ffffff"
+input_bg = "#121419"
+canvas = "#121419"
+well_edge = "#2a2e38"
+green = "#3ecf8e"
+green_hover = "#52d99c"
+red = "#f0566a"
+red_hover = "#f47082"
+amber = "#e0a13a"
+amber_hover = "#eeb152"
+sel_bg = "#243049"
+handle = "#39404d"
+# -- canvas colours, derived from the palette
+canvas_bg = "#121419"   # (pal.canvas)
+node_bg = "#1e2128"   # (pal.panel)
+node_border = "#333845"   # (pal.border)
+node_selected = "#4f8cff"   # (pal.accent)
+node_text = "#edeff3"   # (pal.text)
+node_subtext = "#99a1b0"   # (pal.muted)
+edge = "#6a707b"   # (mix muted->canvas 0.35)
+grid_dot = "#272b36"   # (mix border->canvas 0.35)
+progress_trough = "#2a2d34"   # (mix panel->text 0.06)
+thumb_well_bg = "#121419"   # (inputBg, panel2 on light)
+port_out = "#99a1b0"   # (muted)
+port_done = "#99a1b0"   # (muted)
+port_in = "#b6b8bc"   # (mix text->canvas 0.25)
+reroute = "#6a707b"   # (= edge)
+well_shade = "#00000078"   # (black, alpha 14 light / 120 dark)
+scrollbar_handle = "#333845"   # (NODE_BORDER)
+scrollbar_handle_hover = "#99a1b0"   # (SUB_COL)
+
+[themes.cosmic_deep]
+label = "Cosmic Deep"
+light = false
+# -- Cosmic with its surfaces pulled toward black
+bg = "#06040d"
+panel = "#0e0c1e"
+panel2 = "#14112d"
+hover = "#1d183d"
+border = "#2d255f"
+text = "#ece9fb"
+muted = "#a79fd4"
+accent = "#8b5cf6"
+accent_hover = "#a279f8"
+accent_press = "#7548e0"
+accent_text = "#ffffff"
+input_bg = "#090714"
+canvas = "#070610"
+well_edge = "#201a41"
+green = "#2fd3a4"
+green_hover = "#49ddb4"
+red = "#ff5a6a"
+red_hover = "#ff7682"
+amber = "#f5b14b"
+amber_hover = "#ffc266"
+sel_bg = "#261e54"
+handle = "#38306e"
+# -- canvas colours, derived from the palette
+canvas_bg = "#070610"
+node_bg = "#0e0c1e"
+node_border = "#2d255f"
+node_selected = "#8b5cf6"
+node_text = "#ece9fb"
+node_subtext = "#a79fd4"
+edge = "#6f698f"   # mix muted->canvas 0.35
+grid_dot = "#201a43"   # mix border->canvas 0.35
+progress_trough = "#1b192b"   # mix panel->text 0.06
+thumb_well_bg = "#090714"
+port_out = "#a79fd4"
+port_done = "#a79fd4"
+port_in = "#b3b0c0"   # mix text->canvas 0.25
+reroute = "#6f698f"
+well_shade = "#00000078"
+scrollbar_handle = "#2d255f"
+scrollbar_handle_hover = "#a79fd4"
+
+[themes.cosmic_soft]
+label = "Cosmic Soft"
+light = false
+# -- Cosmic with its surfaces lifted toward the text
+bg = "#1a1828"
+panel = "#24213a"
+panel2 = "#2b274d"
+hover = "#352e5e"
+border = "#483e84"
+text = "#ece9fb"
+muted = "#b3acdb"
+accent = "#8b5cf6"
+accent_hover = "#a279f8"
+accent_press = "#7548e0"
+accent_text = "#ffffff"
+input_bg = "#1d1a31"
+canvas = "#1c1a2d"
+well_edge = "#383162"
+green = "#2fd3a4"
+green_hover = "#49ddb4"
+red = "#ff5a6a"
+red_hover = "#ff7682"
+amber = "#f5b14b"
+amber_hover = "#ffc266"
+sel_bg = "#382f6d"
+handle = "#4e448d"
+# -- canvas colours, derived from the palette
+canvas_bg = "#1c1a2d"
+node_bg = "#24213a"
+node_border = "#483e84"
+node_selected = "#8b5cf6"
+node_text = "#ece9fb"
+node_subtext = "#b3acdb"
+edge = "#7e799e"   # mix muted->canvas 0.35
+grid_dot = "#393166"   # mix border->canvas 0.35
+progress_trough = "#302d46"   # mix panel->text 0.06
+thumb_well_bg = "#1d1a31"
+port_out = "#b3acdb"
+port_done = "#b3acdb"
+port_in = "#b8b5c8"   # mix text->canvas 0.25
+reroute = "#7e799e"
+well_shade = "#00000078"
+scrollbar_handle = "#483e84"
+scrollbar_handle_hover = "#b3acdb"
+
+[themes.graphite_deep]
+label = "Graphite Deep"
+light = false
+# -- Graphite with its surfaces pulled toward black
+bg = "#0c0d0f"
+panel = "#14161b"
+panel2 = "#1b1d24"
+hover = "#22262d"
+border = "#282c36"
+text = "#edeff3"
+muted = "#99a1b0"
+accent = "#4f8cff"
+accent_hover = "#6fa0ff"
+accent_press = "#3d77e6"
+accent_text = "#ffffff"
+input_bg = "#0a0b0e"
+canvas = "#0a0b0e"
+well_edge = "#20222a"
+green = "#3ecf8e"
+green_hover = "#52d99c"
+red = "#f0566a"
+red_hover = "#f47082"
+amber = "#e0a13a"
+amber_hover = "#eeb152"
+sel_bg = "#1e273c"
+handle = "#2f343f"
+# -- canvas colours, derived from the palette
+canvas_bg = "#0a0b0e"
+node_bg = "#14161b"
+node_border = "#282c36"
+node_selected = "#4f8cff"
+node_text = "#edeff3"
+node_subtext = "#99a1b0"
+edge = "#676c77"   # mix muted->canvas 0.35
+grid_dot = "#1e2028"   # mix border->canvas 0.35
+progress_trough = "#212328"   # mix panel->text 0.06
+thumb_well_bg = "#0a0b0e"
+port_out = "#99a1b0"
+port_done = "#99a1b0"
+port_in = "#b4b6ba"   # mix text->canvas 0.25
+reroute = "#676c77"
+well_shade = "#00000078"
+scrollbar_handle = "#282c36"
+scrollbar_handle_hover = "#99a1b0"
+
+[themes.graphite_soft]
+label = "Graphite Soft"
+light = false
+# -- Graphite with its surfaces lifted toward the text
+bg = "#24262b"
+panel = "#2c2f36"
+panel2 = "#343840"
+hover = "#3b404a"
+border = "#424753"
+text = "#edeff3"
+muted = "#a8afbc"
+accent = "#4f8cff"
+accent_hover = "#6fa0ff"
+accent_press = "#3d77e6"
+accent_text = "#ffffff"
+input_bg = "#1f2126"
+canvas = "#212328"
+well_edge = "#383c45"
+green = "#3ecf8e"
+green_hover = "#52d99c"
+red = "#f0566a"
+red_hover = "#f47082"
+amber = "#e0a13a"
+amber_hover = "#eeb152"
+sel_bg = "#2e3a52"
+handle = "#444a57"
+# -- canvas colours, derived from the palette
+canvas_bg = "#212328"
+node_bg = "#2c2f36"
+node_border = "#424753"
+node_selected = "#4f8cff"
+node_text = "#edeff3"
+node_subtext = "#a8afbc"
+edge = "#797e88"   # mix muted->canvas 0.35
+grid_dot = "#363a44"   # mix border->canvas 0.35
+progress_trough = "#383b41"   # mix panel->text 0.06
+thumb_well_bg = "#1f2126"
+port_out = "#a8afbc"
+port_done = "#a8afbc"
+port_in = "#babcc0"   # mix text->canvas 0.25
+reroute = "#797e88"
+well_shade = "#00000078"
+scrollbar_handle = "#424753"
+scrollbar_handle_hover = "#a8afbc"
+
+[themes.ember]
+label = "Ember"
+light = false
+# -- warm charcoal with a copper accent (new in the remaster)
+bg = "#13100e"
+panel = "#1e1915"
+panel2 = "#28211c"
+hover = "#332a23"
+border = "#4a3b30"
+text = "#f5eee8"
+muted = "#bca999"
+accent = "#f27630"
+accent_hover = "#f68d50"
+accent_press = "#d9621f"
+accent_text = "#ffffff"
+input_bg = "#100d0b"
+canvas = "#110e0c"
+well_edge = "#3a2e26"
+green = "#3ecf8e"
+green_hover = "#52d99c"
+red = "#f0566a"
+red_hover = "#f47082"
+amber = "#e8b04a"
+amber_hover = "#f0c066"
+sel_bg = "#3d2a1c"
+handle = "#574536"
+# -- canvas colours, derived from the palette
+canvas_bg = "#110e0c"
+node_bg = "#1e1915"
+node_border = "#4a3b30"
+node_selected = "#f27630"
+node_text = "#f5eee8"
+node_subtext = "#bca999"
+edge = "#807368"   # mix muted->canvas 0.35
+grid_dot = "#362b23"   # mix border->canvas 0.35
+progress_trough = "#2b2622"   # mix panel->text 0.06
+thumb_well_bg = "#100d0b"
+port_out = "#bca999"
+port_done = "#bca999"
+port_in = "#bcb6b1"   # mix text->canvas 0.25
+reroute = "#807368"
+well_shade = "#00000078"
+scrollbar_handle = "#4a3b30"
+scrollbar_handle_hover = "#bca999"
+
+[themes.ember_deep]
+label = "Ember Deep"
+light = false
+# -- Ember with its surfaces pulled toward black
+bg = "#0a0908"
+panel = "#14110e"
+panel2 = "#1c1714"
+hover = "#261f1a"
+border = "#3a2e25"
+text = "#f5eee8"
+muted = "#bca999"
+accent = "#f27630"
+accent_hover = "#f68d50"
+accent_press = "#d9621f"
+accent_text = "#ffffff"
+input_bg = "#090706"
+canvas = "#090807"
+well_edge = "#2c221c"
+green = "#3ecf8e"
+green_hover = "#52d99c"
+red = "#f0566a"
+red_hover = "#f47082"
+amber = "#e8b04a"
+amber_hover = "#f0c066"
+sel_bg = "#322217"
+handle = "#47392c"
+# -- canvas colours, derived from the palette
+canvas_bg = "#090807"
+node_bg = "#14110e"
+node_border = "#3a2e25"
+node_selected = "#f27630"
+node_text = "#f5eee8"
+node_subtext = "#bca999"
+edge = "#7d7166"   # mix muted->canvas 0.35
+grid_dot = "#29211a"   # mix border->canvas 0.35
+progress_trough = "#221e1b"   # mix panel->text 0.06
+thumb_well_bg = "#090706"
+port_out = "#bca999"
+port_done = "#bca999"
+port_in = "#bab4b0"   # mix text->canvas 0.25
+reroute = "#7d7166"
+well_shade = "#00000078"
+scrollbar_handle = "#3a2e25"
+scrollbar_handle_hover = "#bca999"
+
+[themes.ember_soft]
+label = "Ember Soft"
+light = false
+# -- Ember with its surfaces lifted toward the text
+bg = "#23201d"
+panel = "#2d2824"
+panel2 = "#362f2a"
+hover = "#413831"
+border = "#58493f"
+text = "#f5eee8"
+muted = "#c6b5a7"
+accent = "#f27630"
+accent_hover = "#f68d50"
+accent_press = "#d9621f"
+accent_text = "#ffffff"
+input_bg = "#1e1a18"
+canvas = "#211e1b"
+well_edge = "#473b34"
+green = "#3ecf8e"
+green_hover = "#52d99c"
+red = "#f0566a"
+red_hover = "#f47082"
+amber = "#e8b04a"
+amber_hover = "#f0c066"
+sel_bg = "#463426"
+handle = "#604f41"
+# -- canvas colours, derived from the palette
+canvas_bg = "#211e1b"
+node_bg = "#2d2824"
+node_border = "#58493f"
+node_selected = "#f27630"
+node_text = "#f5eee8"
+node_subtext = "#c6b5a7"
+edge = "#8c8076"   # mix muted->canvas 0.35
+grid_dot = "#453a32"   # mix border->canvas 0.35
+progress_trough = "#393430"   # mix panel->text 0.06
+thumb_well_bg = "#1e1a18"
+port_out = "#c6b5a7"
+port_done = "#c6b5a7"
+port_in = "#c0bab5"   # mix text->canvas 0.25
+reroute = "#8c8076"
+well_shade = "#00000078"
+scrollbar_handle = "#58493f"
+scrollbar_handle_hover = "#c6b5a7"

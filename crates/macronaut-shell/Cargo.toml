@@ -1,0 +1,26 @@
+[package]
+name = "macronaut-shell"
+description = "Everything about the app that is not UI, engine or Windows FFI: data folder, settings, updater, crash reports, counters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+macronaut-core = { path = "../macronaut-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+sha2 = "0.10"
+# Local time is needed for update.log and report summaries; everything else is
+# done by hand. `local-offset` reads the zone without any FFI of our own.
+time = { version = "0.3", default-features = false, features = ["std", "local-offset"] }
+# rustls only: no OpenSSL or SChannel dependency inside the one-file exe.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[lints]
+workspace = true

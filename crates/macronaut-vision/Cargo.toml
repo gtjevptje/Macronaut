@@ -1,0 +1,18 @@
+[package]
+name = "macronaut-vision"
+description = "Template matching, pixel checks and OCR matching rules: pure Rust, no screen access"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+macronaut-core = { path = "../macronaut-core" }
+thiserror.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+
+[lints]
+workspace = true

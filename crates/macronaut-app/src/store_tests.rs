@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Tests of the data store, each in its own temporary folder.
+
+use super::*;
+use crate::ui::overlay::{ConfirmAction, Leave, Overlay};
+use macronaut_core::script::{Kind, Wait};
+use std::fs;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// A fresh folder under the system temp dir, removed when dropped.
+pub struct TempDir(PathBuf);
+
+impl TempDir {
+    pub fn new(tag: &str) -> TempDir {
+        static N: AtomicU64 = AtomicU64::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        let p =
+            std::env::temp_dir().join(format!("macronaut-app-{tag}-{}-{n}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        TempDir(p)
+    }
+    pub fn data(&self) -> DataDir {
+        DataDir::at(self.0.join(".macronaut"))
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn app() -> App {
+    let design = crate::theme::Design::load().unwrap();
+    App::new(design, Script::blank(), "test")
+}
+
+fn with_wait(s: &mut Script) {
+    s.add(
+        Kind::Wait(Wait {
+            ms: 250.0,
+            ..Default::default()
+        }),
+        260.0,
+        0.0,
+    );
+}
+
+#[test]
+fn settings_round_trip_keeps_unknown_keys_and_every_known_one() {
+    let t = TempDir::new("roundtrip");
+    let data = t.data();
+    data.ensure();
+    fs::write(
+        data.settings_file(),
+        r#"{"from_the_future": {"a": [1, 2]}, "interval_ms": 250, "theme": "graphite",
+            "theme_chosen": true, "seq_speed": 2.5, "last_face": "advanced",
+            "start_stop_hotkey": "f9", "limit_mode": "count", "limit_count": 42,
+            "starters_seeded": true}"#,
+    )
+    .unwrap();
+    let mut a = app();
+    load(&mut a, &data);
+    assert_eq!(a.clicker.interval_ms, 250);
+    assert_eq!(a.clicker.limit_count, 42);
+    assert_eq!(
+        (a.theme.as_str(), a.speed, a.hotkey.as_str()),
+        ("graphite", 2.5, "f9")
+    );
+    assert!(!a.ui.drawer_open);
+
+    a.clicker.human_mode = true;
+    a.speed = 3.0;
+    a.settings.smooth_mouse = false;
+    flush_settings(&mut a, &data);
+
+    let back = Settings::load(&data.settings_file());
+    assert!(back.human_mode && !back.smooth_mouse);
+    assert_eq!(back.seq_speed, 3.0);
+    assert_eq!(back.interval_ms, 250);
+    assert_eq!(back.theme, "graphite");
+    assert_eq!(
+        back.extra.get("from_the_future"),
+        Some(&serde_json::json!({"a": [1, 2]}))
+    );
+    // Every known key is written, so the file reads the same in 2.x.
+    let text = fs::read_to_string(data.settings_file()).unwrap();
+    for key in macronaut_shell::settings::KEYS {
+        assert!(text.contains(&format!("\"{key}\"")), "{key} missing");
+    }
+    let mut again = app();
+    load(&mut again, &data);
+    assert_eq!(again.settings, back);
+}
+
+#[test]
+fn a_moving_setting_is_written_once_it_stands_still() {
+    let t = TempDir::new("debounce");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    let base = a.store.writes;
+    let mut now = 0.0;
+    // A slider dragged for a second, a new value every frame.
+    for i in 0..60 {
+        a.speed = 1.0 + i as f64 * 0.1;
+        assert!(tick_settings(&mut a, Some(&data), now).is_some());
+        now += 1.0 / 60.0;
+    }
+    assert_eq!(a.store.writes, base, "nothing is written while it moves");
+    tick_settings(&mut a, Some(&data), now + 0.1);
+    assert_eq!(a.store.writes, base);
+    assert_eq!(
+        tick_settings(&mut a, Some(&data), now + SETTINGS_DEBOUNCE_S),
+        None
+    );
+    assert_eq!(a.store.writes, base + 1);
+    assert_eq!(Settings::load(&data.settings_file()).seq_speed, a.speed);
+    // At rest nothing more is written.
+    assert_eq!(tick_settings(&mut a, Some(&data), now + 5.0), None);
+    assert_eq!(a.store.writes, base + 1);
+}
+
+#[test]
+fn the_first_launch_converts_2_x_scripts_once_and_says_so() {
+    let t = TempDir::new("convert");
+    let data = t.data();
+    fs::create_dir_all(data.scripts_dir()).unwrap();
+    let old = r#"{"version": 1, "steps": [{"kind": "wait", "data": {"ms": 5}}]}"#;
+    for n in ["one", "two"] {
+        fs::write(data.scripts_dir().join(format!("{n}.json")), old).unwrap();
+    }
+    let mut a = app();
+    load(&mut a, &data);
+    let backup = backup_dir(&data);
+    assert_eq!(macronaut_core::library::list(&backup), vec!["one", "two"]);
+    assert_eq!(fs::read_to_string(backup.join("one.json")).unwrap(), old);
+    let toast = a.store.pending_toast.clone().unwrap();
+    assert_eq!(
+        toast,
+        format!(
+            "2 scripts were updated to the new format; the originals are in {}",
+            backup.display()
+        )
+    );
+    // No starters beside the user's own scripts.
+    assert_eq!(macronaut_core::library::list(&data.scripts_dir()).len(), 2);
+
+    let mut second = app();
+    load(&mut second, &data);
+    assert_eq!(
+        second.store.pending_toast, None,
+        "nothing to convert, nothing said"
+    );
+    assert_eq!(macronaut_core::library::list(&backup).len(), 2);
+    assert_eq!(
+        conversion_toast(1, Path::new("X")),
+        "1 script was updated to the new format; the originals are in X"
+    );
+}
+
+#[test]
+fn an_empty_library_gets_the_starters_once() {
+    let t = TempDir::new("seed");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    assert_eq!(
+        macronaut_core::library::list(&data.scripts_dir()).len(),
+        macronaut_core::starters::NAMES.len()
+    );
+    assert!(a.settings.starters_seeded);
+    for n in macronaut_core::library::list(&data.scripts_dir()) {
+        fs::remove_file(data.scripts_dir().join(format!("{n}.json"))).unwrap();
+    }
+    flush_settings(&mut a, &data);
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(macronaut_core::library::list(&data.scripts_dir()).is_empty());
+}
+
+#[test]
+fn the_script_opened_last_is_the_one_the_next_launch_reopens() {
+    let t = TempDir::new("reopen");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    let path = data.scripts_dir().join("Idle movement.json");
+    open_script(&mut a, &path).unwrap();
+    assert_eq!(a.name, "Idle movement");
+    flush_settings(&mut a, &data);
+
+    let mut b = app();
+    load(&mut b, &data);
+    assert_eq!(b.path.as_deref(), Some(path.as_path()));
+    assert_eq!(b.name, "Idle movement");
+    assert!(!b.dirty && b.script == b.saved);
+
+    // A vanished file opens an empty, untitled canvas.
+    fs::remove_file(&path).unwrap();
+    let mut c = app();
+    load(&mut c, &data);
+    assert_eq!((c.path.clone(), c.name.as_str()), (None, UNTITLED));
+}
+
+#[test]
+fn a_basic_user_finds_the_auto_clicker_drawer_open_and_it_is_remembered() {
+    let t = TempDir::new("face");
+    let data = t.data();
+    data.ensure();
+    fs::write(data.settings_file(), r#"{"last_face": "basic"}"#).unwrap();
+    let mut a = app();
+    load(&mut a, &data);
+    assert!(a.ui.drawer_open);
+    a.ui.drawer_open = false;
+    flush_settings(&mut a, &data);
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(!b.ui.drawer_open);
+    // A file from before Basic existed has no last_face: the canvas.
+    fs::write(data.settings_file(), r#"{"interval_ms": 9}"#).unwrap();
+    let mut c = app();
+    load(&mut c, &data);
+    assert!(!c.ui.drawer_open);
+}
+
+#[test]
+fn save_never_replaces_another_script_and_a_new_name_keeps_the_old_file() {
+    let t = TempDir::new("save");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    a.name = "Auto-clicker".into();
+    with_wait(&mut a.script);
+    assert!(save_in(&mut a, &data, 0.0));
+    assert_eq!(a.name, "Auto-clicker (2)", "the starter is not replaced");
+    let first = a.path.clone().unwrap();
+
+    with_wait(&mut a.script);
+    assert!(save_in(&mut a, &data, 0.0));
+    assert_eq!(a.path.as_deref(), Some(first.as_path()), "saved in place");
+
+    a.name = "Renamed".into();
+    assert!(save_in(&mut a, &data, 0.0));
+    assert!(first.is_file(), "the old file stays");
+    assert_eq!(a.path, Some(data.scripts_dir().join("Renamed.json")));
+    assert_eq!(
+        a.settings.last_sequence_path,
+        data.scripts_dir()
+            .join("Renamed.json")
+            .display()
+            .to_string()
+    );
+}
+
+#[test]
+fn an_unsaved_canvas_is_offered_back_once() {
+    let t = TempDir::new("recover");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    with_wait(&mut a.script);
+    a.dirty = a.script != a.saved;
+    tick_recovery(&mut a, &data, 100.0);
+    assert!(data.recovery_file().is_file());
+
+    let mut b = app();
+    load(&mut b, &data);
+    let Overlay::Confirm(q) = &b.ui.overlay else {
+        panic!("no question: {:?}", b.ui.overlay)
+    };
+    assert_eq!(q.action, ConfirmAction::RecoverScript);
+    assert!(
+        q.message
+            .starts_with("Macronaut closed with a script on the canvas")
+    );
+    assert!(
+        !data.recovery_file().exists(),
+        "asked once, whatever the answer"
+    );
+    accept_recovery(&mut b);
+    assert_eq!(b.script, a.script);
+
+    let mut c = app();
+    load(&mut c, &data);
+    assert_eq!(c.ui.overlay, Overlay::None);
+}
+
+/// Closes the window headlessly with unsaved changes: the close is
+/// cancelled and the question asked; Discard then lets it close.
+#[test]
+fn closing_with_unsaved_changes_asks_first() {
+    let mut a = app();
+    with_wait(&mut a.script);
+    let ctx = egui::Context::default();
+    let frame = |a: &mut App, close: bool| {
+        let mut input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 780.0),
+            )),
+            ..Default::default()
+        };
+        if close {
+            input
+                .viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .events
+                .push(egui::ViewportEvent::Close);
+        }
+        let mut out = ctx.run_ui(input, |ui| crate::ui::draw(a, ui));
+        out.textures_delta.clear();
+        out.viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map(|v| v.commands.clone())
+            .unwrap_or_default()
+    };
+    frame(&mut a, false);
+    let cmds = frame(&mut a, true);
+    assert!(cmds.contains(&egui::ViewportCommand::CancelClose));
+    assert_eq!(a.ui.overlay, Overlay::Unsaved(Leave::Quit));
+    leave(&mut a, &ctx, &Leave::Quit);
+    let cmds = frame(&mut a, true);
+    assert!(!cmds.contains(&egui::ViewportCommand::CancelClose));
+}
+
+#[test]
+fn a_launcher_reads_a_script_exactly_as_the_canvas_opens_it() {
+    let t = TempDir::new("launcher");
+    let data = t.data();
+    fs::create_dir_all(data.scripts_dir()).unwrap();
+    let file = data.scripts_dir().join("old.json");
+    let old = r#"{"version": 1, "steps": [{"kind": "wait", "data": {"ms": 5}}]}"#;
+    fs::write(&file, old).unwrap();
+    let read = read_script(&file).unwrap();
+    assert!(read.has_work(), "a 2.x file is converted, not refused");
+    let mut a = app();
+    open_script(&mut a, &file).unwrap();
+    assert_eq!(read, a.script);
+    assert_eq!(fs::read_to_string(&file).unwrap(), old, "the file stays");
+    assert!(read_script(&data.scripts_dir().join("gone.json")).is_err());
+}
+
+#[test]
+fn the_window_place_is_kept_and_read_back() {
+    let mut s = Settings::default();
+    assert_eq!(saved_place(&s), None, "never saved: the start size");
+    // A left-hand monitor puts the window at negative x.
+    note_place(&mut s, [-1724, 83, 1491, 868]);
+    assert_eq!(saved_place(&s), Some([-1724, 83, 1491, 868]));
+    // 2.3.7's "unset" and nonsense sizes give no place.
+    (s.advanced_x, s.advanced_y) = (-1, -1);
+    assert_eq!(saved_place(&s), None);
+    note_place(&mut s, [10, 10, 0, 500]);
+    assert_eq!(saved_place(&s), None);
+}

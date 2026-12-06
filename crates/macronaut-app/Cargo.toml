@@ -1,0 +1,37 @@
+[package]
+name = "macronaut"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "Macronaut"
+path = "src/main.rs"
+
+[dependencies]
+macronaut-core = { path = "../macronaut-core" }
+macronaut-engine = { path = "../macronaut-engine" }
+macronaut-vision = { path = "../macronaut-vision" }
+macronaut-shell = { path = "../macronaut-shell" }
+macronaut-win = { path = "../macronaut-win" }
+tracing.workspace = true
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }
+egui = "0.38"
+raw-window-handle = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+rfd = "0.18"
+tray-icon = { version = "0.28", default-features = false }
+
+[lints]
+workspace = true
+
+[build-dependencies]
+winresource = "0.1.34"

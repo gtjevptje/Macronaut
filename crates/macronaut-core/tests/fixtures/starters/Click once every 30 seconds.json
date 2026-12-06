@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "frame",
+      "data": {
+        "text": "Click once every 30 seconds\nSlow enough to keep a screen or a session from going idle without getting in your way. Esc stops it; F8 starts and stops it too.\n\nPark the pointer somewhere harmless first — empty desktop, or the title bar of a window you do not mind focusing.",
+        "w": 780.0,
+        "h": 310.0
+      },
+      "x": -40.0,
+      "y": -150.0
+    },
+    {
+      "id": "n2",
+      "type": "start",
+      "data": {},
+      "x": 0.0,
+      "y": 40.0
+    },
+    {
+      "id": "n3",
+      "type": "action",
+      "data": {
+        "name": "every 30 s",
+        "step": {
+          "kind": "autoclick",
+          "data": {
+            "button": "left",
+            "click_type": "single",
+            "hold_duration_ms": 100,
+            "max_speed": false,
+            "interval_ms": 30000,
+            "cps": 0.03333333333333333,
+            "unit": "sec",
+            "use_fixed": false,
+            "fixed_x": 0,
+            "fixed_y": 0,
+            "click_limit": 0,
+            "stop_after_secs": 0.0,
+            "pause_on_focus": false,
+            "focus_window": ""
+          },
+          "delay_ms": 0.0
+        }
+      },
+      "x": 250.0,
+      "y": 40.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "e4",
+      "src": "n2",
+      "dst": "n3",
+      "src_port": "out"
+    }
+  ],
+  "variables": {},
+  "meta": {}
+}

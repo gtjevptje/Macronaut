@@ -1,0 +1,26 @@
+{
+ "status": "done",
+ "actions": [
+  [
+   "n2",
+   true,
+   "Left click (1506,523)"
+  ],
+  [
+   "n7",
+   true,
+   "Type: \"yoo kapapi\""
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "branch",
+  "node_enter",
+  "action",
+  "run_end"
+ ]
+}

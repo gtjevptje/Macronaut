@@ -1,0 +1,213 @@
+{
+ "status": "done",
+ "actions": [
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ],
+  [
+   "n4",
+   false,
+   "Text \"Done\""
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "loop_done",
+  "node_enter",
+  "run_end"
+ ]
+}
