@@ -1,0 +1,93 @@
+name: Bug report
+description: Something does not work the way it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. One person reads these, so a little detail saves a
+        round trip.
+
+        **If it is a security issue, please do not file it here**: email
+        macronaut.app@gmail.com instead. See
+        [SECURITY.md](https://github.com/gtjevptje/Macronaut/blob/main/.github/SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Macronaut version
+      description: "Settings → About, or the window title (`Macronaut · 2.5.0`)."
+      placeholder: "2.5.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: "Win + R, type `winver`. Windows 11 24H2, Windows 10 22H2, and so on."
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How are you running it?
+      options:
+        - The downloaded Macronaut.exe
+        - Installed with Macronaut-Setup
+        - Through winget, Chocolatey or Scoop
+        - Built from source
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest sequence that shows the problem.
+      placeholder: |
+        1. Library → Add examples
+        2. Open "Auto-clicker" and press Start (F8)
+        3. Press Esc
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Screenshots help, and so does the run log (its Copy button).
+    validations:
+      required: true
+
+  - type: textarea
+    id: script
+    attributes:
+      label: The script, if it is about one (optional)
+      description: >
+        Attach the script's `.json` file from `%USERPROFILE%\.macronaut\scripts`.
+        Read it first and remove anything personal: text a script types is
+        stored in it.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else (optional)
+      description: >
+        The app it was automating, whether it worked in an earlier version,
+        which input mode is set in Settings, whether the Interception
+        driver is installed.
+    validations:
+      required: false

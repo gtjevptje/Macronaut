@@ -1,0 +1,108 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "frame",
+      "data": {
+        "text": "Example — reacting to the screen\nClicking and typing happen on a timer. Steps that look at the screen and decide what to do — here Wait for text, and the Loop around it — are what make Macronaut more than a clicker.\n\nThis one checks for the word “Done” for two minutes and stops when it sees it. It only looks; it clicks nothing. Double-click it to watch for something else.",
+        "w": 1030.0,
+        "h": 560.0
+      },
+      "x": -40.0,
+      "y": -150.0
+    },
+    {
+      "id": "n2",
+      "type": "start",
+      "data": {},
+      "x": 0.0,
+      "y": 40.0
+    },
+    {
+      "id": "n3",
+      "type": "loop",
+      "data": {
+        "name": "keep at it",
+        "mode": "repeat_n",
+        "count": 20,
+        "max_iters": 100000
+      },
+      "x": 250.0,
+      "y": 40.0
+    },
+    {
+      "id": "n4",
+      "type": "action",
+      "data": {
+        "name": "seen it?",
+        "step": {
+          "kind": "wait_text",
+          "data": {
+            "text": "Done",
+            "timeout_s": 6,
+            "click": false,
+            "fuzzy": true,
+            "case_sensitive": false,
+            "min_score": 0.5
+          },
+          "delay_ms": 0.0
+        }
+      },
+      "x": 500.0,
+      "y": 40.0
+    },
+    {
+      "id": "n5",
+      "type": "end",
+      "data": {
+        "name": "there it is"
+      },
+      "x": 750.0,
+      "y": 40.0
+    },
+    {
+      "id": "n6",
+      "type": "end",
+      "data": {
+        "name": "two minutes, nothing"
+      },
+      "x": 250.0,
+      "y": 300.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "e7",
+      "src": "n2",
+      "dst": "n3",
+      "src_port": "out"
+    },
+    {
+      "id": "e8",
+      "src": "n3",
+      "dst": "n4",
+      "src_port": "body"
+    },
+    {
+      "id": "e9",
+      "src": "n4",
+      "dst": "n5",
+      "src_port": "out"
+    },
+    {
+      "id": "e10",
+      "src": "n4",
+      "dst": "n3",
+      "src_port": "error"
+    },
+    {
+      "id": "e11",
+      "src": "n3",
+      "dst": "n6",
+      "src_port": "done"
+    }
+  ],
+  "variables": {},
+  "meta": {}
+}

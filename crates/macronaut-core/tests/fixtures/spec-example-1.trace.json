@@ -1,0 +1,24 @@
+{
+ "status": "done",
+ "actions": [
+  [
+   "n3",
+   true,
+   "Wait 3 s"
+  ],
+  [
+   "n5",
+   true,
+   "Key: DOWN ×50"
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "run_end"
+ ]
+}

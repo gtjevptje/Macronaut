@@ -1,0 +1,222 @@
+{
+ "status": "done",
+ "actions": [
+  [
+   "n2",
+   true,
+   "Auto-click Left · 8 CPS · 3×"
+  ],
+  [
+   "n4",
+   true,
+   "Left click (400,400)"
+  ],
+  [
+   "n6",
+   true,
+   "Double-Right click (200,200)"
+  ],
+  [
+   "n8",
+   true,
+   "Left click (300,300)"
+  ],
+  [
+   "n10",
+   true,
+   "Move to (600,350)"
+  ],
+  [
+   "n12",
+   true,
+   "Key: F5"
+  ],
+  [
+   "n14",
+   true,
+   "Key: CTRL+A"
+  ],
+  [
+   "n16",
+   true,
+   "Type: \"Macronaut node test ✔\""
+  ],
+  [
+   "n18",
+   true,
+   "Wait 400 ms"
+  ],
+  [
+   "n21",
+   true,
+   "Wait 150 ms"
+  ],
+  [
+   "n21",
+   true,
+   "Wait 150 ms"
+  ],
+  [
+   "n21",
+   true,
+   "Wait 150 ms"
+  ],
+  [
+   "n27",
+   true,
+   "Type: \"true branch\""
+  ],
+  [
+   "n40",
+   false,
+   "Image «image»"
+  ],
+  [
+   "n43",
+   false,
+   "Click text \"Start\""
+  ],
+  [
+   "n45",
+   false,
+   "Image «image»"
+  ],
+  [
+   "n46",
+   true,
+   "Type: \"caught via error port\""
+  ],
+  [
+   "n56",
+   true,
+   "Wait 100 ms"
+  ],
+  [
+   "n56",
+   true,
+   "Wait 100 ms"
+  ],
+  [
+   "n61",
+   true,
+   "Wait 100 ms"
+  ],
+  [
+   "n61",
+   true,
+   "Wait 100 ms"
+  ],
+  [
+   "n65",
+   false,
+   "Text \"WILL_NOT_BE_FOUND\""
+  ],
+  [
+   "n65",
+   false,
+   "Text \"WILL_NOT_BE_FOUND\""
+  ],
+  [
+   "n67",
+   true,
+   "Type: \"recovered\""
+  ],
+  [
+   "n71",
+   true,
+   "Type: \"all nodes visited\""
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_done",
+  "node_enter",
+  "branch",
+  "node_enter",
+  "action",
+  "node_enter",
+  "branch",
+  "node_enter",
+  "branch",
+  "node_enter",
+  "branch",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "action",
+  "recover",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_done",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_done",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_iter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "loop_done",
+  "node_enter",
+  "action",
+  "retry",
+  "action",
+  "recover",
+  "node_enter",
+  "action",
+  "node_enter",
+  "goto",
+  "node_enter",
+  "action",
+  "node_enter",
+  "run_end"
+ ]
+}

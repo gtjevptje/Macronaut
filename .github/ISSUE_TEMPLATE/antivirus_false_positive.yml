@@ -1,0 +1,61 @@
+name: Antivirus flagged Macronaut
+description: Defender or another scanner blocked or removed the download
+labels: ["antivirus"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The short answer first, in case it is all you needed.**
+
+        Macronaut watches for hotkeys with a global keyboard hook and sends
+        mouse and keyboard input, and the exe is not code-signed yet. To a
+        scanner's heuristics that looks like what a keylogger does; the
+        difference is what it does with it, which a scanner cannot see. It is a
+        false positive.
+
+        You do not have to take that on trust:
+
+        - [The complete source is here](https://github.com/gtjevptje/Macronaut),
+          under the GPL, and you can build it yourself.
+        - The [privacy page](https://github.com/gtjevptje/Macronaut/blob/main/docs/manual/privacy.md)
+          says exactly what does and does not leave your computer.
+
+        Still worth filing: which scanner and which detection name is useful,
+        because that is what a false-positive report to the vendor needs.
+
+  - type: input
+    id: scanner
+    attributes:
+      label: Which scanner
+      placeholder: "Windows Defender / Avast / Malwarebytes / …"
+    validations:
+      required: true
+
+  - type: input
+    id: detection
+    attributes:
+      label: Detection name
+      description: The exact name it showed you, if it gave one. This is the useful part.
+      placeholder: "Trojan:Win32/Wacatac.B!ml"
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Macronaut version
+      placeholder: "2.5.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: what-happened
+    attributes:
+      label: What did it do?
+      options:
+        - Warned me but let me continue
+        - Blocked the download
+        - Quarantined or deleted the file after download
+        - Blocked it from running
+    validations:
+      required: true

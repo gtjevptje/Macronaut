@@ -1,0 +1,98 @@
+name: Downloads badge
+
+# Counts every download of the app (Macronaut.exe and the Setup installer) over
+# all releases, drafts included, plus SourceForge, and writes a shields.io
+# endpoint file to the `badges` branch. update.json, LICENSE and the notices
+# are left out: update.json is fetched by every update check, not a download.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads-badge
+
+jobs:
+  badge:
+    name: Count and publish
+    # Only the public repository has the releases; elsewhere it does nothing.
+    if: github.repository == 'gtjevptje/Macronaut'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count downloads
+        id: count
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // BEGIN count
+            const isApp = (name) =>
+              name === "Macronaut.exe" ||
+              (name.startsWith("Macronaut-Setup") && name.endsWith(".exe"));
+            const appDownloads = (releases) =>
+              releases
+                .flatMap((r) => r.assets || [])
+                .filter((a) => isApp(a.name))
+                .reduce((sum, a) => sum + a.download_count, 0);
+            // Exact under 1000, then one decimal, rounded down so the badge
+            // never claims more than there is: 2201 -> "2.2k", 1999 -> "1.9k".
+            const short = (n) => {
+              if (n < 1000) return String(n);
+              if (n < 1000000) return (Math.floor(n / 100) / 10).toFixed(1) + "k";
+              return (Math.floor(n / 100000) / 10).toFixed(1) + "M";
+            };
+            // END count
+            const { owner, repo } = context.repo;
+            const releases = await github.paginate(github.rest.repos.listReleases, {
+              owner, repo, per_page: 100,
+            });
+            const drafts = releases.filter((r) => r.draft).length;
+            const fromGitHub = appDownloads(releases);
+            const today = new Date().toISOString().slice(0, 10);
+            const sfUrl = "https://sourceforge.net/projects/macronaut/files/stats/json" +
+              `?start_date=2026-11-30&end_date=${today}`;
+            const sf = await fetch(sfUrl);
+            if (!sf.ok) {
+              core.setFailed(`SourceForge answered ${sf.status}; the badge keeps its last value`);
+              return;
+            }
+            const fromSourceForge = Number((await sf.json()).total);
+            if (!Number.isFinite(fromSourceForge)) {
+              core.setFailed("SourceForge sent no total; the badge keeps its last value");
+              return;
+            }
+            const total = fromGitHub + fromSourceForge;
+            core.info(`releases ${releases.length} (drafts ${drafts}), ` +
+              `GitHub ${fromGitHub}, SourceForge ${fromSourceForge}, total ${total}`);
+            core.setOutput("json", JSON.stringify({
+              schemaVersion: 1, label: "downloads", message: short(total),
+              color: "7c5cff", cacheSeconds: 300,
+            }));
+
+      - name: Write to the badges branch
+        env:
+          BADGE: ${{ steps.count.outputs.json }}
+          TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git clone --quiet --depth 1 --branch badges "$url" out; then
+            cd out
+          else
+            mkdir out && cd out && git init --quiet -b badges && git remote add origin "$url"
+          fi
+          printf '%s\n' "$BADGE" > downloads.json
+          git add downloads.json
+          if git diff --cached --quiet; then
+            echo "unchanged: $BADGE"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "downloads: $(jq -r .message downloads.json)"
+          git push --quiet origin badges
+          echo "published: $BADGE"

@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "nodes": [
+    {"id": "n1", "type": "frame",
+     "data": {"text": "Press a key 50 times\nFor stepping through a list, a form, or a folder of files. Press Play, then click the window you want the keys to go to — you get three seconds.\n\nDouble-click the key node to change which key it presses and how many times. Esc stops it; F8 starts and stops it too.",
+              "w": 780.0, "h": 310.0},
+     "x": -40.0, "y": -150.0},
+    {"id": "n2", "type": "start", "data": {}, "x": 0.0, "y": 40.0},
+    {"id": "n3", "type": "action",
+     "data": {"name": "three seconds to get there",
+              "step": {"kind": "wait", "data": {"ms": 3000}, "delay_ms": 0.0}},
+     "x": 250.0, "y": 40.0},
+    {"id": "n5", "type": "action",
+     "data": {"name": "down arrow × 50",
+              "step": {"kind": "key", "data": {"keys": ["down"], "mode": "tap", "repeat": 50},
+                       "delay_ms": 0.0}},
+     "x": 500.0, "y": 40.0}
+  ],
+  "edges": [
+    {"id": "e4", "src": "n2", "dst": "n3", "src_port": "out"},
+    {"id": "e6", "src": "n3", "dst": "n5", "src_port": "out"}
+  ],
+  "variables": {},
+  "meta": {}
+}

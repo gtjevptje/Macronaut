@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="96" viewBox="0 0 440 96" role="img" aria-label="Download Macronaut for Windows">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b6bff"/>
+      <stop offset="1" stop-color="#5b3fe0"/>
+    </linearGradient>
+    <filter id="s" x="-10%" y="-20%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#5b3fe0" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="8" y="6" width="424" height="80" rx="16" fill="url(#g)" filter="url(#s)"/>
+  <rect x="8.5" y="6.5" width="423" height="79" rx="15.5" fill="none" stroke="#ffffff" stroke-opacity="0.18"/>
+  <g transform="translate(36 28)" fill="#ffffff">
+    <rect x="0" y="0" width="16" height="16" rx="1.5"/>
+    <rect x="18" y="0" width="16" height="16" rx="1.5"/>
+    <rect x="0" y="18" width="16" height="16" rx="1.5"/>
+    <rect x="18" y="18" width="16" height="16" rx="1.5"/>
+  </g>
+  <text x="92" y="44" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#ffffff">Download for Windows</text>
+  <text x="92" y="68" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#ffffff" fill-opacity="0.85">Free · one 17 MB file · Windows 10 and 11</text>
+  <g transform="translate(396 46)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 -13 V9"/>
+    <path d="M-8 2 L0 10 L8 2"/>
+    <path d="M-11 15 H11"/>
+  </g>
+</svg>

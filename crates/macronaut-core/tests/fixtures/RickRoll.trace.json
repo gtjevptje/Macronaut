@@ -1,0 +1,18 @@
+{
+ "status": "error",
+ "actions": [
+  [
+   "n2",
+   false,
+   "Click image «capture_20260614_052135_69396.png»"
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "action",
+  "abort",
+  "run_end"
+ ]
+}

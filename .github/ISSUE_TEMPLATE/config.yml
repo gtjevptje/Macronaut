@@ -1,0 +1,18 @@
+# Blank issues stay on: a template that does not fit should never be a reason
+# somebody gives up on reporting something.
+blank_issues_enabled: true
+
+contact_links:
+  - name: Email macronaut.app@gmail.com
+    url: https://github.com/gtjevptje/Macronaut#getting-in-touch
+    about: >
+      macronaut.app@gmail.com, for anything that does not belong in a public
+      issue. Security problems go here too, never in an issue.
+
+  - name: User manual
+    url: https://github.com/gtjevptje/Macronaut/blob/main/docs/manual/README.md
+    about: How every part of Macronaut works, and answers to common questions.
+
+  - name: Download Macronaut, or check which version is newest
+    url: https://github.com/gtjevptje/Macronaut/releases/latest
+    about: The newest release, with its notes.

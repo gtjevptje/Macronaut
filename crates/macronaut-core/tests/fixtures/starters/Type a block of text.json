@@ -1,0 +1,72 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "frame",
+      "data": {
+        "text": "Type a block of text\nPress Play, then click into the box you want it typed into. You get three seconds to get there before it starts.\n\nDouble-click the Type node to put your own text in — an address, a signature, a reply you send twenty times a day.",
+        "w": 780.0,
+        "h": 310.0
+      },
+      "x": -40.0,
+      "y": -150.0
+    },
+    {
+      "id": "n2",
+      "type": "start",
+      "data": {},
+      "x": 0.0,
+      "y": 40.0
+    },
+    {
+      "id": "n3",
+      "type": "action",
+      "data": {
+        "name": "three seconds to get there",
+        "step": {
+          "kind": "wait",
+          "data": {
+            "ms": 3000
+          },
+          "delay_ms": 0.0
+        }
+      },
+      "x": 250.0,
+      "y": 40.0
+    },
+    {
+      "id": "n5",
+      "type": "action",
+      "data": {
+        "name": "your text goes here",
+        "step": {
+          "kind": "text",
+          "data": {
+            "text": "Double-click this node and type what you want it to say.",
+            "speed_cps": 12.0
+          },
+          "delay_ms": 0.0
+        }
+      },
+      "x": 500.0,
+      "y": 40.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "e4",
+      "src": "n2",
+      "dst": "n3",
+      "src_port": "out"
+    },
+    {
+      "id": "e6",
+      "src": "n3",
+      "dst": "n5",
+      "src_port": "out"
+    }
+  ],
+  "variables": {},
+  "meta": {}
+}

@@ -1,0 +1,15 @@
+[package]
+name = "macronaut-engine"
+description = "The live executor: runs script steps against input, screen and clock traits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+rust-version.workspace = true
+
+[dependencies]
+macronaut-core = { path = "../macronaut-core" }
+thiserror.workspace = true
+
+[lints]
+workspace = true

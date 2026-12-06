@@ -1,0 +1,24 @@
+{
+ "status": "done",
+ "actions": [
+  [
+   "n3",
+   true,
+   "Wait 3 s"
+  ],
+  [
+   "n5",
+   true,
+   "Type: \"Double-click this node a\"…"
+  ]
+ ],
+ "kinds": [
+  "run_start",
+  "node_enter",
+  "node_enter",
+  "action",
+  "node_enter",
+  "action",
+  "run_end"
+ ]
+}

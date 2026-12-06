@@ -1,0 +1,51 @@
+# cargo-deny: licences, advisories, sources and duplicate crates.
+# Run with `cargo deny check`.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Everything here may be combined into a GPL-3.0-or-later program.
+allow = [
+  "GPL-3.0-or-later",
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "CC0-1.0",
+  "OFL-1.1",
+  "Ubuntu-font-1.0",
+  "Unicode-3.0",
+  "Unlicense",
+  # The root certificate list bundled for update checks (webpki-roots): a
+  # permissive data licence.
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# The workspace's own crates depend on each other by path and are never
+# published to a registry.
+allow-wildcard-paths = true
+# Second copies that come from dependencies, not from this workspace. Each
+# names its version so a new duplicate still warns.
+skip = [
+  { crate = "miniz_oxide@0.8.9", reason = "png 0.18 (image) is one version behind flate2 (ureq)" },
+  { crate = "syn@2.0.119", reason = "the windows 0.101 and tracing proc-macros are still on syn 2" },
+  { crate = "windows-sys@0.52.0", reason = "winit 0.30 and glutin 0.32 (eframe) pin it" },
+  { crate = "windows-link@0.2.1", reason = "windows-sys 0.61 (eframe, parking_lot) uses it; windows 0.101 has its own" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
