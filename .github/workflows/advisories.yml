@@ -1,0 +1,27 @@
+name: Advisories
+
+# Security advisories for the dependencies (cargo-deny). Kept out of ci.yml on
+# purpose: an advisory is published without any change in this repository, and
+# CI is the badge on the README. A failure here mails the maintainer; fix it
+# with `cargo update -p <crate>` and push Cargo.lock.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  push:
+    branches: [main]
+    paths: [Cargo.lock, .github/deny.toml, .github/workflows/advisories.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: Advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
+          arguments: --config .github/deny.toml
