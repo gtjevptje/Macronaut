@@ -1,9 +1,14 @@
 name: CI
 
+# Paths: private-repo runs cost Actions minutes (Windows counts double; 90% of
+# the free 2,000 used by 7 Dec 2026). A push that only changes notes or docs
+# runs nothing.
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**', 'design/**', 'private/**', '.claude/**']
   pull_request:
+    paths-ignore: ['**/*.md', 'docs/**', 'design/**', 'private/**', '.claude/**']
 
 permissions:
   contents: read

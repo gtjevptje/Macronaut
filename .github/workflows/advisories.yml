@@ -18,6 +18,8 @@ permissions:
 jobs:
   advisories:
     name: Advisories
+    # Daily only in the public repo, where Actions minutes are free.
+    if: github.event_name != 'schedule' || github.repository == 'gtjevptje/Macronaut'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
