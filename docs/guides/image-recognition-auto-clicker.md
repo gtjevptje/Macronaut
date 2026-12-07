@@ -42,6 +42,10 @@ The same Detect step can wait for **text** (read with the OCR built into Windows
 or for a **pixel** to change colour. Put it inside a Loop, or branch with If/Else
 on whether it was found.
 
+That makes Macronaut more than an auto clicker: it is also a
+[macro recorder](macro-recorder.md) and script builder. Record what you do once,
+then add waits, loops and conditions, without writing code.
+
 ## Download
 
 [Download Macronaut for Windows](https://github.com/gtjevptje/Macronaut/releases/latest)

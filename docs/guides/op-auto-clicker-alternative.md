@@ -37,6 +37,10 @@ Macronaut's canvas turns those into steps: wait for an image and click
 it where it is, wait for text (Windows' own OCR), wait for a pixel, loop, and
 branch on what it found.
 
+That makes Macronaut more than an auto clicker: it is also a
+[macro recorder](macro-recorder.md) and script builder. Record what you do once,
+then add waits, loops and conditions, without writing code.
+
 ## Side by side
 
 | | OP Auto Clicker | Macronaut |

@@ -1,9 +1,10 @@
 <h1 align="center">Macronaut: free auto clicker and macro recorder for Windows</h1>
 
 <p align="center"><b>An open-source auto clicker that reacts to the screen.</b><br>
-Record your clicks and keystrokes, or draw a script: wait for something to
-appear, click it where it actually is, and keep going when it doesn't. In any
-Windows app, without writing code.</p>
+It starts as a plain auto clicker and grows into a full macro recorder and
+script builder: record your clicks and keystrokes, or draw a script that waits
+for something to appear, clicks it where it actually is, and keeps going when it
+doesn't. In any Windows app, without writing code.</p>
 
 <p align="center"><b>English</b> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.es.md">Español</a></p>
 
