@@ -4,6 +4,15 @@ name: Downloads badge
 # all releases, drafts included, plus SourceForge, and writes a shields.io
 # endpoint file to the `badges` branch. update.json, LICENSE and the notices
 # are left out: update.json is fetched by every update check, not a download.
+#
+# It also draws every README badge as a plain SVG into `badges/` on gh-pages
+# (8 Dec 2026). GitHub shows README images through its camo proxy, which gives
+# up after about 4 seconds; live shields.io badges often take longer, so the
+# release, release-date and downloads badges showed as broken images on the
+# public page some of the time. The README points at
+# https://gtjevptje.github.io/Macronaut/badges/*.svg instead, which camo reads
+# in milliseconds. The slow fetch happens here, with retries, and a badge that
+# cannot be fetched keeps its last good file.
 
 on:
   schedule:
@@ -69,6 +78,7 @@ jobs:
             const total = fromGitHub + fromSourceForge;
             core.info(`releases ${releases.length} (drafts ${drafts}), ` +
               `GitHub ${fromGitHub}, SourceForge ${fromSourceForge}, total ${total}`);
+            core.setOutput("short", short(total));
             core.setOutput("json", JSON.stringify({
               schemaVersion: 1, label: "downloads", message: short(total),
               color: "7c5cff", cacheSeconds: 300,
@@ -96,3 +106,40 @@ jobs:
               commit --quiet -m "downloads: $(jq -r .message downloads.json)"
           git push --quiet origin badges
           echo "published: $BADGE"
+
+      - name: Draw the README badges on gh-pages
+        # Also when the count failed: the other badges still refresh, and the
+        # downloads badge keeps its last good file.
+        if: always()
+        env:
+          DOWNLOADS: ${{ steps.count.outputs.short }}
+          TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone --quiet --depth 1 --branch gh-pages "$url" site
+          mkdir -p site/badges
+          repo="$GITHUB_REPOSITORY"; c=7c5cff
+          fetch() {  # name url
+            if curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 --max-time 40                  -o badge.svg "$2" && head -c 300 badge.svg | grep -q '<svg'; then
+              cp badge.svg "site/badges/$1.svg"
+            else
+              echo "::warning::badge $1 not refreshed, keeping the last one"
+            fi
+          }
+          fetch latest   "https://img.shields.io/github/v/release/$repo?label=latest&color=$c"
+          fetch released "https://img.shields.io/github/release-date/$repo?label=released&color=$c"
+          if [ -n "$DOWNLOADS" ]; then
+            fetch downloads "https://img.shields.io/badge/downloads-$DOWNLOADS-$c"
+          fi
+          fetch rust     "https://img.shields.io/badge/written%20in-Rust-$c"
+          fetch licence  "https://img.shields.io/badge/licence-GPL--3.0--or--later-$c"
+          cd site
+          git add badges
+          if git diff --cached --quiet; then
+            echo "badges unchanged"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]"               -c user.email="41898282+github-actions[bot]@users.noreply.github.com"               commit --quiet -m "badges: refresh"
+          # The site publish pushes to gh-pages too; rebase once if it raced us.
+          git push --quiet origin gh-pages || { git pull --quiet --rebase origin gh-pages && git push --quiet origin gh-pages; }
+          ls badges
