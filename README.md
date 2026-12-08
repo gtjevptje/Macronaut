@@ -16,12 +16,12 @@ doesn't. In any Windows app, without writing code.</p>
 Windows may show <b>“Windows protected your PC”</b>: click <b>More info → Run anyway</b>. It does that for any unsigned app.</sub></p>
 
 <p align="center">
-  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/gtjevptje/Macronaut?label=latest&color=7c5cff"></a>
-  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="release date" src="https://img.shields.io/github/release-date/gtjevptje/Macronaut?label=released&color=7c5cff"></a>
-  <a href="https://github.com/gtjevptje/Macronaut/releases"><img alt="downloads" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/gtjevptje/Macronaut/badges/downloads.json"></a>
-  <img alt="written in Rust" src="https://img.shields.io/badge/written%20in-Rust-7c5cff">
-  <a href="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="licence: GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-7c5cff"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://gtjevptje.github.io/Macronaut/badges/latest.svg"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="release date" src="https://gtjevptje.github.io/Macronaut/badges/released.svg"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases"><img alt="downloads" src="https://gtjevptje.github.io/Macronaut/badges/downloads.svg"></a>
+  <img alt="written in Rust" src="https://gtjevptje.github.io/Macronaut/badges/rust.svg">
+  <a href="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="licence: GPL-3.0-or-later" src="https://gtjevptje.github.io/Macronaut/badges/licence.svg"></a>
 </p>
 
 <p align="center"><sub>Free, and made by one person. If Macronaut is useful to
