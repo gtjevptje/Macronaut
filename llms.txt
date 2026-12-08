@@ -1,0 +1,35 @@
+# Macronaut
+
+> Macronaut is a free, open-source (GPL-3.0-or-later) auto clicker and visual macro recorder for Windows 10 and 11 that reacts to the screen: it can wait for an image, text or a pixel colour and click where it appears.
+
+Current version: 2.5.0. One portable .exe of about 17 MB with nothing else to install, or an installer that needs no administrator rights. Free, with no account and no advertising. Written in Rust.
+
+- The auto-clicker: a panel in the main window with a click interval (hours to milliseconds, or max speed), left or right button, at the cursor or a picked spot, until stopped or a set number of times. F8 starts and stops, Esc stops anything.
+- Scripts: steps on a canvas wired together (Click, Move, Drag, Scroll, Type text, key presses, Wait, Detect, If / Else, Loop, Set Var, Go to, End, Comment). Record clicks and keystrokes into an editable script, or build one by hand.
+- Detect: wait for an image, for text read with the OCR built into Windows, or for a pixel colour, then click it or branch on the result.
+- Three input modes for programs and games that ignore ordinary input: standard, SendInput scancodes, and the Interception kernel driver (installed separately).
+- Example scripts in the library: Auto-clicker, Idle movement, Star Macronaut.
+- Many online games forbid automation; check a game's rules first.
+- Not code-signed: Windows SmartScreen warns on first run (More info, then Run anyway).
+
+## Pages
+
+- [Macronaut](https://gtjevptje.github.io/Macronaut/): what it does, the features, and the FAQ
+- [AutoHotkey alternative](https://gtjevptje.github.io/Macronaut/autohotkey-alternative.html): Macronaut and AutoHotkey side by side, including what AutoHotkey does better
+- [Click speed test](https://gtjevptje.github.io/Macronaut/click-speed-test.html): measure clicks per second in the browser, and convert a CPS score into a click interval
+- [TinyTask alternative](https://gtjevptje.github.io/Macronaut/tinytask-alternative.html): a macro recorder whose recording you can edit step by step
+- [Free auto clicker for Windows](https://gtjevptje.github.io/Macronaut/auto-clicker.html): setting up the auto-clicker panel, choosing an interval, stopping it, antivirus warnings, games
+- [OP Auto Clicker alternative](https://gtjevptje.github.io/Macronaut/op-auto-clicker-alternative.html): the same plain clicker layout, plus steps that react to the screen
+- [Auto key presser](https://gtjevptje.github.io/Macronaut/auto-key-presser.html): tap, hold, hold down and release keys, key combinations, and keys in games
+- [Auto clicker with image recognition](https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html): wait for a picture of a button and click it where it is; text (Windows OCR) and pixel checks too
+- [Privacy](https://gtjevptje.github.io/Macronaut/privacy.html): what leaves your computer and what never does
+
+## Download and source
+
+- [Download Macronaut.exe (latest)](https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe): the portable app for Windows 10 and 11, 64-bit
+- [Releases](https://github.com/gtjevptje/Macronaut/releases): release notes and the installer
+- [Source code on GitHub](https://github.com/gtjevptje/Macronaut): GPL-3.0-or-later
+
+## Guides
+
+- [Guides on GitHub](https://github.com/gtjevptje/Macronaut/tree/main/docs/guides): auto key presser, auto typer, idle games, image recognition, macro recorder, Minecraft, mouse jiggler, OP Auto Clicker and Pulover's Macro Creator alternatives
