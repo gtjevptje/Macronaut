@@ -65,12 +65,6 @@ es la misma aplicación reescrita desde cero en Rust, en un solo archivo de
 17 MB. Tus scripts y ajustes se conservan: se convierten una vez en el primer
 arranque y los originales se guardan en una carpeta de copia de seguridad.
 
-### ¿Por qué Windows dice que no es seguro?
-
-Porque el archivo aún no está firmado. SmartScreen avisa con cualquier
-ejecutable nuevo que no conoce. No tienes que fiarte de mi palabra: todo el
-código fuente está en este repositorio.
-
 ### ¿Funciona en juegos?
 
 A menudo, sí. Pero lee primero la advertencia de abajo.

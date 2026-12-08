@@ -65,12 +65,6 @@ Un outil qui envoie des frappes à votre place doit être petit, rapide et facil
 17 Mo. Vos scripts et réglages sont conservés : ils sont convertis une fois au
 premier lancement, et les originaux sont gardés dans un dossier de sauvegarde.
 
-### Pourquoi Windows dit-il que ce n'est pas sûr ?
-
-Parce que le fichier n'est pas encore signé. SmartScreen avertit pour tout
-nouvel exécutable qu'il ne connaît pas. Vous n'avez pas à me croire sur parole :
-tout le code source est dans ce dépôt.
-
 ### Est-ce que ça marche dans un jeu ?
 
 Souvent, oui. Mais lisez d'abord l'avertissement ci-dessous.

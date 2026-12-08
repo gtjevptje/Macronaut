@@ -12,8 +12,7 @@ doesn't. In any Windows app, without writing code.</p>
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="320"></a>
 </p>
 
-<p align="center"><sub>No installer, no account, no runtime. It updates itself.<br>
-Windows may show <b>“Windows protected your PC”</b>: click <b>More info → Run anyway</b>. It does that for any unsigned app.</sub></p>
+<p align="center"><sub>No installer, no account, no runtime. It updates itself.</sub></p>
 
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://gtjevptje.github.io/Macronaut/badges/latest.svg"></a>
@@ -176,10 +175,6 @@ Often, yes — but read the warning further down this page first, because many o
 ### Does it need an internet connection?
 
 Only to check for updates, which you can turn off. Scripts run entirely on your machine.
-
-### Why does Windows say it is unsafe?
-
-Because it is not code-signed yet. SmartScreen warns about any new executable it has not seen before. Click “More info” then “Run anyway”. If you would rather not take that on trust, the source is public and you can build the `.exe` yourself — see below.
 
 ### Is Macronaut open source?
 

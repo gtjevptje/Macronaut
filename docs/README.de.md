@@ -65,12 +65,6 @@ dieselbe Anwendung, von Grund auf in Rust neu geschrieben, in einer einzigen
 17-MB-Datei. Deine Skripte und Einstellungen bleiben: Sie werden beim ersten
 Start einmal umgewandelt, die Originale bleiben in einem Sicherungsordner.
 
-### Warum sagt Windows, es sei unsicher?
-
-Weil die Datei noch nicht signiert ist. SmartScreen warnt bei jeder neuen
-ausführbaren Datei, die es nicht kennt. Du musst mir nicht aufs Wort glauben:
-Der gesamte Quellcode liegt in diesem Repository.
-
 ### Funktioniert es in Spielen?
 
 Oft, ja. Lies aber zuerst die Warnung unten.
