@@ -81,6 +81,9 @@ pub const TEXT: &[Block] = &[
     Block::Bullet(
         "**Ctrl+C**, **Ctrl+V**, **Ctrl+D** copy, paste and duplicate; **Delete** removes.",
     ),
+    Block::Bullet(
+        "**Ctrl+Z** undoes, **Ctrl+Y** (or **Ctrl+Shift+Z**) redoes; **Ctrl+S** saves the script.",
+    ),
 ];
 
 /// The help panel, titled as 2.3.7's help box.

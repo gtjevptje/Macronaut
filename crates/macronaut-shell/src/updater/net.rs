@@ -6,6 +6,9 @@ use std::time::Duration;
 
 use super::http::{Http, HttpError, Response};
 
+/// Most redirects one GET follows.
+pub const MAX_REDIRECTS: u32 = 10;
+
 /// `ureq` with HTTPS only and the Macronaut User-Agent.
 #[derive(Debug, Clone)]
 pub struct UreqHttp {
@@ -25,6 +28,9 @@ impl UreqHttp {
         // longer than 15 s in total, but no single read may stall that long.
         ureq::Agent::config_builder()
             .https_only(true)
+            // Follow a GET's redirects (GitHub's asset CDN, the counter
+            // endpoint's 302 to googleusercontent.com); each hop is HTTPS.
+            .max_redirects(MAX_REDIRECTS)
             .http_status_as_error(false)
             .user_agent(self.user_agent.as_str())
             .timeout_resolve(Some(timeout))
@@ -107,5 +113,17 @@ impl Http for UreqHttp {
         }
         let resp = req.send(body).map_err(transport)?;
         Ok(resp.status().as_u16())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_client_follows_redirects_over_https_only() {
+        let agent = UreqHttp::default().agent(Duration::from_secs(1));
+        assert_eq!(agent.config().max_redirects(), MAX_REDIRECTS);
+        assert!(agent.config().https_only());
     }
 }

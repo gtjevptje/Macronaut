@@ -21,16 +21,17 @@ use windows::Win32::Security::WinTrust::{
 use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
 use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
 use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, GetCurrentProcessId, GetExitCodeProcess,
-    INFINITE, OpenEventW, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, SetEvent, WaitForSingleObject,
+    AttachThreadInput, CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, GetCurrentProcessId,
+    GetCurrentThreadId, GetExitCodeProcess, INFINITE, OpenEventW, OpenProcess, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, SetEvent,
+    WaitForSingleObject,
 };
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, MB_ICONERROR, MB_OK,
-    MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    WindowFromPoint,
+    BringWindowToTop, EnumWindows, GA_ROOT, GA_ROOTOWNER, GetAncestor, GetClassNameW,
+    GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    IsZoomed, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW, SW_RESTORE,
+    SetForegroundWindow, ShowWindow, WindowFromPoint,
 };
 use windows::core::{BOOL, HSTRING, PWSTR};
 
@@ -418,6 +419,52 @@ pub fn foreground_window_rect() -> Option<[i32; 4]> {
     if pid == 0 || pid == current_pid() || unsafe { IsIconic(hwnd) }.as_bool() {
         return None;
     }
+    reading_rect(hwnd)
+}
+
+/// The part of the screen a read of the window `front` looks at: the
+/// window itself, and the window that owns it when there is one. A browser's
+/// bubble (a translate offer, a permission prompt) is a window of its own
+/// that can take the front; the page beside it still counts as in front.
+fn reading_rect(front: HWND) -> Option<[i32; 4]> {
+    let own = window_rect(front)?;
+    let Some(owner) = owner_of(front) else {
+        return Some(own);
+    };
+    // SAFETY: any window handle is accepted.
+    if unsafe { IsIconic(owner) }.as_bool() {
+        return Some(own);
+    }
+    let Some(o) = window_rect(owner) else {
+        return Some(own);
+    };
+    Some([
+        own[0].min(o[0]),
+        own[1].min(o[1]),
+        own[2].max(o[2]),
+        own[3].max(o[3]),
+    ])
+}
+
+/// The top-level window that owns `w`, only when it belongs to the same
+/// program; `None` for a window nobody owns.
+fn owner_of(w: HWND) -> Option<HWND> {
+    // SAFETY: a stale handle gives a null root owner.
+    let root = unsafe { GetAncestor(w, GA_ROOTOWNER) };
+    // SAFETY: as above.
+    let me = unsafe { GetAncestor(w, GA_ROOT) };
+    if root.is_invalid() || root == me {
+        return None;
+    }
+    let (mut a, mut b) = (0u32, 0u32);
+    // SAFETY: both pids are writable; a stale handle gives 0.
+    unsafe { GetWindowThreadProcessId(w, Some(&mut a)) };
+    // SAFETY: as above.
+    unsafe { GetWindowThreadProcessId(root, Some(&mut b)) };
+    (a != 0 && a == b).then_some(root)
+}
+
+fn window_rect(hwnd: HWND) -> Option<[i32; 4]> {
     let mut r = RECT::default();
     // SAFETY: `r` is a live, writable RECT; a stale handle is an Err.
     unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
@@ -445,6 +492,132 @@ pub fn foreground_window_facts() -> Option<(String, String)> {
     let n = unsafe { GetClassNameW(hwnd, &mut class) };
     let class = String::from_utf16_lossy(class.get(..usize::try_from(n).ok()?)?);
     Some((program_file_name(pid).unwrap_or_default(), class))
+}
+
+/// The window a read of `front` is a read of: the window that owns it when
+/// it is a bubble of the same program (a browser's translate offer, a
+/// permission prompt) and that owner is not minimised, else `front`
+/// itself. The same rule as [`reading_rect`].
+fn reading_window(front: HWND) -> HWND {
+    match owner_of(front) {
+        // SAFETY: any window handle is accepted.
+        Some(owner) if !unsafe { IsIconic(owner) }.as_bool() => owner,
+        _ => front,
+    }
+}
+
+/// The title of the window a read of `front` looks at.
+fn reading_title(front: HWND) -> Option<String> {
+    crate::capture::window_title(reading_window(front))
+}
+
+/// The window in front, as a number that stays the same while it does;
+/// with a browser's bubble in front, the browser window that owns it.
+/// `None` when no window is in front.
+pub fn foreground_id() -> Option<u64> {
+    // SAFETY: no arguments; only reads state.
+    let hwnd = unsafe { GetForegroundWindow() };
+    (!hwnd.is_invalid()).then(|| reading_window(hwnd).0 as usize as u64)
+}
+
+/// The title of the window in front; with a browser's bubble in front, the
+/// title of the browser window that owns it (the page a read looks at).
+pub fn foreground_reading_title() -> Option<String> {
+    // SAFETY: no arguments; only reads state.
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_invalid() {
+        return None;
+    }
+    reading_title(hwnd)
+}
+
+unsafe extern "system" fn titles_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    // SAFETY: `lparam` is the `(u32, Vec<String>)` that `window_titles`
+    // passed in, alive and not otherwise borrowed for the whole call.
+    let (own_pid, titles) = unsafe { &mut *(lparam.0 as *mut (u32, Vec<String>)) };
+    let mut pid = 0u32;
+    // SAFETY: `hwnd` comes from EnumWindows; `pid` is writable.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    // SAFETY: any window handle is accepted.
+    let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
+    if visible
+        && pid != *own_pid
+        && let Some(t) = crate::capture::window_title(hwnd)
+    {
+        titles.push(t);
+    }
+    BOOL(1)
+}
+
+/// The titles of every visible top-level window but Macronaut's own,
+/// minimised ones and those on other virtual desktops included.
+pub fn window_titles() -> Vec<String> {
+    let mut found: (u32, Vec<String>) = (current_pid(), Vec::new());
+    // SAFETY: the callback only runs during this call, while `found` lives.
+    let _ = unsafe { EnumWindows(Some(titles_proc), LPARAM(&raw mut found as isize)) };
+    found.1
+}
+
+unsafe extern "system" fn titled_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    // SAFETY: `lparam` is the `(u32, &str, Option<HWND>)` that
+    // `raise_titled` passed in, alive for the whole call.
+    let (own_pid, title, found) = unsafe { &mut *(lparam.0 as *mut (u32, &str, Option<HWND>)) };
+    let mut pid = 0u32;
+    // SAFETY: `hwnd` comes from EnumWindows; `pid` is writable.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    // SAFETY: any window handle is accepted.
+    let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
+    if visible && pid != *own_pid && crate::capture::window_title(hwnd).as_deref() == Some(*title) {
+        *found = Some(hwnd);
+        return BOOL(0);
+    }
+    BOOL(1)
+}
+
+/// Bring the window titled exactly `title` (not one of Macronaut's own) to
+/// the front, restored when minimised. A browser that opens a page while
+/// another program has the front often may not take it (Windows'
+/// foreground lock): joining the input of the window in front lets this
+/// process hand the front over.
+pub fn raise_titled(title: &str) {
+    let mut search: (u32, &str, Option<HWND>) = (current_pid(), title, None);
+    // SAFETY: the callback only runs during this call, while `search` lives.
+    let _ = unsafe { EnumWindows(Some(titled_proc), LPARAM(&raw mut search as isize)) };
+    if let Some(hwnd) = search.2 {
+        raise(hwnd);
+    }
+}
+
+/// Bring the window `hwnd` (one of Macronaut's own, say) to the front,
+/// restored when minimised. A stale handle does nothing.
+pub fn raise_window(hwnd: isize) {
+    raise(HWND(hwnd as *mut _));
+}
+
+fn raise(hwnd: HWND) {
+    // SAFETY: a window handle; a stale one gives false.
+    if unsafe { IsIconic(hwnd) }.as_bool() {
+        // SAFETY: as above; a stale handle makes it a no-op.
+        let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
+    }
+    // SAFETY: no arguments; only reads state.
+    let front = unsafe { GetForegroundWindow() };
+    // SAFETY: no arguments.
+    let ours = unsafe { GetCurrentThreadId() };
+    // SAFETY: a window handle; a stale or null one gives 0.
+    let theirs = unsafe { GetWindowThreadProcessId(front, None) };
+    let joined = theirs != 0
+        && theirs != ours
+        // SAFETY: two live thread ids; undone below.
+        && unsafe { AttachThreadInput(ours, theirs, true) }.as_bool();
+    // SAFETY: a window handle; a stale one makes it a no-op.
+    let _ = unsafe { BringWindowToTop(hwnd) };
+    // SAFETY: as above.
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    if joined {
+        // SAFETY: undoes the join above.
+        let _ = unsafe { AttachThreadInput(ours, theirs, false) };
+    }
 }
 
 /// Whether the window in front is maximised. `None` when no window is in
@@ -480,12 +653,18 @@ pub fn front_window_at(x: i32, y: i32) -> bool {
     if hit.is_invalid() {
         return false;
     }
+    counts_as_front(hit, front)
+}
+
+/// Whether the window `hit` (found under a point) is part of the window
+/// `front`, or of the window that owns it (see [`reading_rect`]).
+fn counts_as_front(hit: HWND, front: HWND) -> bool {
     // SAFETY: the handle came from the system a moment ago; a stale one
     // gives a null root.
     let a = unsafe { GetAncestor(hit, GA_ROOT) };
     // SAFETY: as above.
     let b = unsafe { GetAncestor(front, GA_ROOT) };
-    !a.is_invalid() && a == b
+    !a.is_invalid() && (a == b || owner_of(front) == Some(a))
 }
 
 /// The file name of a process's program, `None` when it cannot be read
@@ -581,6 +760,114 @@ mod tests {
         assert!(trust_reason(0).0);
         assert_eq!(trust_reason(0x800B_0100_u32 as i32).1, "not signed");
         assert!(trust_reason(0x1234).1.contains("0x00001234"));
+    }
+
+    /// A hidden pop-up window at `[left, top, right, bottom]`, owned by
+    /// `owner` when given. Hidden, so nothing shows on the screen.
+    fn hidden_window(at: [i32; 4], owner: Option<HWND>) -> HWND {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WINDOW_EX_STYLE, WS_POPUP};
+        let [l, t, r, b] = at;
+        // SAFETY: STATIC is a system class; the strings live for the call;
+        // a hidden pop-up needs no message loop.
+        unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                &HSTRING::from("STATIC"),
+                &HSTRING::from(""),
+                WS_POPUP,
+                l,
+                t,
+                r - l,
+                b - t,
+                owner,
+                None,
+                None,
+                None,
+            )
+        }
+        .expect("a hidden test window")
+    }
+
+    fn close(w: HWND) {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        // SAFETY: the window was created by this thread.
+        let _ = unsafe { DestroyWindow(w) };
+    }
+
+    // Sentry 166293410 (2.5.0, Star Macronaut, "no Star button in sight"):
+    // GitHub's Fork was read, then nothing at all, Fork included. A browser
+    // bubble that takes the front (Chrome's translate offer on a
+    // non-English Windows, a permission prompt) is a window of its own,
+    // owned by the browser window: reading only the bubble's rectangle
+    // left the page out of every read.
+    #[test]
+    fn a_bubble_in_front_still_reads_the_browser_window_that_owns_it() {
+        let browser = hidden_window([100, 100, 900, 700], None);
+        let bubble = hidden_window([600, 120, 950, 260], Some(browser));
+        assert_eq!(reading_rect(bubble), Some([100, 100, 950, 700]));
+        assert!(
+            counts_as_front(browser, bubble),
+            "the page under the bubble"
+        );
+        assert!(counts_as_front(bubble, bubble), "the bubble itself");
+        let other = hidden_window([0, 0, 50, 50], None);
+        assert!(!counts_as_front(other, bubble), "another program's window");
+        for w in [bubble, browser, other] {
+            close(w);
+        }
+    }
+
+    #[test]
+    fn a_bubble_in_front_answers_with_the_browser_window_s_title_and_handle() {
+        // The trial run of 8 Dec: Opera GX had the project page, a bubble
+        // of Opera took the front, and every read bound to the page's
+        // title missed for 15 s. The title and handle a read is bound to
+        // are the window it reads: the browser window that owns the bubble.
+        use windows::Win32::UI::WindowsAndMessaging::SetWindowTextW;
+        let browser = hidden_window([100, 100, 900, 700], None);
+        let bubble = hidden_window([600, 120, 950, 260], Some(browser));
+        // SAFETY: the window was created by this thread.
+        unsafe { SetWindowTextW(browser, &HSTRING::from("gtjevptje/Macronaut: x - Opera")) }
+            .unwrap();
+        // SAFETY: as above.
+        unsafe { SetWindowTextW(bubble, &HSTRING::from("")) }.unwrap();
+        assert_eq!(reading_window(bubble), browser);
+        assert_eq!(
+            reading_title(bubble).as_deref(),
+            Some("gtjevptje/Macronaut: x - Opera")
+        );
+        let alone = hidden_window([10, 20, 410, 220], None);
+        assert_eq!(
+            reading_window(alone),
+            alone,
+            "a window nobody owns is itself"
+        );
+        for w in [bubble, browser, alone] {
+            close(w);
+        }
+    }
+
+    #[test]
+    fn a_window_nobody_owns_reads_only_itself() {
+        let run_box = hidden_window([10, 20, 410, 220], None);
+        let elsewhere = hidden_window([500, 500, 600, 600], None);
+        assert_eq!(reading_rect(run_box), Some([10, 20, 410, 220]));
+        assert!(counts_as_front(run_box, run_box));
+        assert!(!counts_as_front(elsewhere, run_box));
+        for w in [run_box, elsewhere] {
+            close(w);
+        }
+    }
+
+    #[test]
+    fn the_window_list_reads_titles_and_leaves_hidden_and_own_windows_out() {
+        // Reading only: whatever this desktop shows, a hidden window of
+        // this process is never in the list.
+        let mine = hidden_window([10, 20, 410, 220], None);
+        let titles = window_titles();
+        assert!(titles.iter().all(|t| !t.is_empty()));
+        assert!(foreground_id().is_none_or(|id| id != 0));
+        close(mine);
     }
 
     #[test]

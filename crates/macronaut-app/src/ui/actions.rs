@@ -7,9 +7,8 @@ use crate::ui::icons;
 use crate::ui::kit::{Button, Size, Skin, Tone};
 use egui::{Align, Align2, Layout, Rect, Ui, UiBuilder, pos2};
 
-/// The hint line of 2.3.7's Advanced face, word for word.
-pub const HINT: &str =
-    "Drag a port onto another node to wire · double-click to edit · Ctrl+C / Ctrl+V to copy nodes";
+/// The hint line of 2.3.7's Advanced face, plus undo and redo.
+pub const HINT: &str = "Drag a port onto another node to wire · double-click to edit · Ctrl+C / Ctrl+V to copy nodes · Ctrl+Z / Ctrl+Y to undo / redo";
 
 /// What the Play button says and does in a run state.
 #[derive(Clone, Debug, PartialEq)]

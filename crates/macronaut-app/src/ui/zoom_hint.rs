@@ -8,13 +8,17 @@
 //! then it waits for the next quiet moment, across launches.
 //!
 //! It is painted, never interactive, so it takes no clicks, and it sits in
-//! the canvas's fit padding (`fit_padding`, 40 px) above the nodes.
+//! the canvas's fit padding (`fit_padding`, 40 px) above the nodes. After
+//! the showcase it is the first step of the guide; `clear_hint` waits for
+//! it (maintainer, 8 Dec 2026: "the 'zoom in' should be before that and be a
+//! nice and clear too"), in the same filled pill (`coach`).
 
 use crate::app::App;
 use crate::canvas::Canvas;
-use crate::ui::kit::{self, Skin};
+use crate::ui::kit::Skin;
 use crate::ui::overlay::Overlay;
-use egui::{Align2, Context, Id, Order, Rect, Stroke, StrokeKind, pos2, vec2};
+use crate::ui::{coach, icons};
+use egui::{Context, Id, Order, Rect, pos2, vec2};
 
 /// The words on the pill.
 pub const TEXT: &str = "Scroll to zoom in and inspect the nodes";
@@ -47,10 +51,13 @@ pub fn after_canvas(app: &mut App) {
 /// The pill's rectangle: centred at the top of the canvas, inside the fit
 /// padding.
 pub fn rect(sk: Skin, canvas: Rect, text_width: f32) -> Rect {
-    let h = sk.n("toast_h") * 0.75;
-    let w = text_width + 2.0 * sk.n("gap_l");
+    let h = coach::height(sk);
+    let w = coach::width(sk, text_width);
     Rect::from_center_size(
-        pos2(canvas.center().x, canvas.min.y + sk.n("gap_s") + h / 2.0),
+        pos2(
+            canvas.center().x,
+            canvas.min.y + sk.n("gap_s") / 2.0 + h / 2.0,
+        ),
         vec2(w.min(canvas.width() - 2.0 * sk.n("gap_s")), h),
     )
 }
@@ -60,23 +67,18 @@ pub fn show(app: &App, ctx: &Context, sk: Skin, canvas: Rect) {
     if !due(app) {
         return;
     }
-    let font = sk.font(sk.n("font_body"));
-    let g = ctx.fonts_mut(|f| f.layout_no_wrap(TEXT.into(), font.clone(), sk.c("text")));
-    let r = rect(sk, canvas, g.size().x);
+    let tw = ctx.fonts_mut(|f| {
+        f.layout_no_wrap(TEXT.into(), coach::font(sk), sk.c("text"))
+            .size()
+            .x
+    });
+    let r = rect(sk, canvas, tw);
     egui::Area::new(Id::unique("macronaut-zoom-hint"))
         .order(Order::Foreground)
         .fixed_pos(r.min)
         .interactable(false)
         .show(ctx, |ui| {
-            let p = ui.painter();
-            p.rect(
-                r,
-                r.height() / 2.0,
-                kit::fade(sk.c("panel2"), 0.92),
-                Stroke::new(1.0, sk.c("border")),
-                StrokeKind::Inside,
-            );
-            p.text(r.center(), Align2::CENTER_CENTER, TEXT, font, sk.c("muted"));
+            coach::bubble(ui.painter(), sk, r, icons::mouse, TEXT, None);
         });
 }
 

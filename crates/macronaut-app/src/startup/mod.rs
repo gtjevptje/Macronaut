@@ -21,6 +21,7 @@ pub mod selftest;
 pub mod shots;
 pub mod shutdown;
 pub mod updates;
+pub mod use_question;
 pub mod welcome;
 pub mod worker;
 
@@ -75,6 +76,8 @@ pub enum Moment {
     Star,
     /// The first-launch welcome, offering the showcase.
     Welcome,
+    /// "What do you use Macronaut for?", once, from the third launch.
+    UseQuestion,
     /// The showcase run is over: a title and how it ended.
     ShowcaseDone(String, String),
 }
@@ -163,6 +166,15 @@ pub struct Startup {
     pub showcase: bool,
     /// How the showcase ended, until the window has come back to say so.
     pub showcase_result: Option<welcome::Outcome>,
+    /// The once-per-copy counter assets on their way (not fetched twice).
+    pub once_inflight: Vec<&'static str>,
+    /// This showcase run asked for a sign-in: the note was due.
+    pub sign_in_asked: bool,
+    /// The sign-in note waits to be said.
+    pub sign_in_note: bool,
+    /// The showcase minimises the window in the next frame, after one
+    /// drawn without the welcome (see `welcome::hide_for_showcase`).
+    pub hide_next: bool,
 }
 
 impl Default for Startup {
@@ -182,6 +194,10 @@ impl Default for Startup {
             finished: false,
             showcase: false,
             showcase_result: None,
+            once_inflight: Vec::new(),
+            sign_in_asked: false,
+            sign_in_note: false,
+            hide_next: false,
         }
     }
 }
@@ -285,7 +301,9 @@ pub fn frame(app: &mut App, ctx: &egui::Context, sk: Skin, bounds: egui::Rect) {
 
 fn on_timer(app: &mut App, ctx: &egui::Context, at: f64) {
     if at == STAR_AT {
-        if !welcome::offer(app, ctx) {
+        // One question per launch: the welcome first, then the use
+        // question, then the star.
+        if !welcome::offer(app, ctx) && !use_question::offer(app, ctx) {
             ask_star(app, ctx);
         }
     } else if at == UPDATE_AT {
@@ -359,6 +377,27 @@ fn count_usage(app: &mut App) {
     }
 }
 
+/// Fetch the once-per-copy counter asset `name` (a welcome or showcase
+/// event, or the use answer) when it is due: counting on, never fetched,
+/// not on its way. Returns whether it went out.
+pub fn count_once(app: &mut App, name: &'static str) -> bool {
+    let Some(facts) = &app.startup.facts else {
+        return false;
+    };
+    let due = macronaut_shell::usage::once_due(
+        &app.settings,
+        name,
+        facts.development,
+        facts.store_managed,
+    );
+    if !due || app.startup.once_inflight.contains(&name) {
+        return false;
+    }
+    app.startup.once_inflight.push(name);
+    app.startup.spawn(Job::Usage { assets: vec![name] });
+    true
+}
+
 /// The crash moment at 8 s: ask once when reports wait and the answer is
 /// still "ask"; upload in the background when it is "on".
 fn crash_moment(app: &mut App) {
@@ -410,12 +449,20 @@ pub fn handle(app: &mut App, msg: Msg) {
     match msg {
         Msg::Counted(assets) => {
             let now = macronaut_shell::platform::now_epoch();
+            let mut once = false;
             for a in assets {
-                if a == macronaut_shell::usage::DAY_ASSET {
+                if macronaut_shell::usage::ONCE_ASSETS.contains(&a) {
+                    macronaut_shell::usage::mark_once(&mut app.settings, a);
+                    app.startup.once_inflight.retain(|n| *n != a);
+                    once = true;
+                } else if a == macronaut_shell::usage::DAY_ASSET {
                     app.settings.usage_day = macronaut_shell::clock::utc_day(now);
                 } else {
                     app.settings.usage_week = macronaut_shell::clock::iso_week_key(now);
                 }
+            }
+            if once {
+                save_settings(app);
             }
         }
         Msg::CrashesSent { sent, remaining } => {

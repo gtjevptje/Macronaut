@@ -22,7 +22,7 @@ You can turn it off: **Settings & Stats**, **Updates**, untick **Check for updat
 
 ### 2. The anonymous usage count
 
-Once a day (and once a week) Macronaut downloads one tiny file from a fixed GitHub release. GitHub's download counter for that file is how the maintainer sees how many copies are used each day and week. The request carries no ID, no query string and nothing about you or your computer; as with any website, GitHub can see the IP address it came from. If it fails, nothing is retried until the next start.
+Once a day (and once a week) Macronaut sends one short request to a private counter the maintainer runs on Google Apps Script. The request names only the event, `day` or `week`, and the counter adds one to that total; only the maintainer can see the totals. The welcome window and the "What do you use Macronaut for?" question are counted the same way, once per copy each. The request carries no ID and nothing about you or your computer. As with any website, Google can see the IP address it came from; the counter itself neither sees nor stores it. If it fails, nothing is retried until the next start.
 
 Turn it off in **Settings & Stats**, **Privacy**, untick **Count this copy anonymously**. It is also off whenever the automatic update check is off.
 

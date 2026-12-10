@@ -224,24 +224,35 @@ impl Graph {
     }
 }
 
-/// Text that must be read exactly, in the window in front only: the right
-/// case and the whole word, so "Star" never matches "Stars", "star", a
-/// misread, or the same word on another monitor.
-fn exact(text: &str, timeout_s: f64) -> TextTarget {
+/// Text that must be read exactly, in the window in front only, and only
+/// while that window's title names `page`: the right case and the whole
+/// word, so "Star" never matches "Stars", "star", a misread, the same word
+/// on another monitor, or an old page in another window.
+fn exact(text: &str, timeout_s: f64, page: &str) -> TextTarget {
     TextTarget {
         text: text.into(),
         case_sensitive: true,
         fuzzy: false,
         timeout_s,
         active_window: true,
+        window_title: page.into(),
         ..TextTarget::default()
     }
 }
 
+/// Reads `text` on the project page it opened.
 fn sees(text: &str, timeout_s: f64) -> Condition {
     Condition {
         negate: false,
-        test: Test::Text(exact(text, timeout_s)),
+        test: Test::Text(exact(text, timeout_s, STAR_PAGE)),
+    }
+}
+
+/// Reads `text` on any GitHub page in front (its sign-in page).
+fn sees_on_github(text: &str) -> Condition {
+    Condition {
+        negate: false,
+        test: Test::Text(exact(text, 0.0, "GitHub")),
     }
 }
 
@@ -253,9 +264,26 @@ fn set(var: &str, op: SetOp, value: &str) -> Kind {
     })
 }
 
+fn is(var: &str, value: &str) -> Kind {
+    Kind::If(If {
+        condition: Condition {
+            negate: false,
+            test: Test::Var {
+                name: var.into(),
+                op: CmpOp::Eq,
+                value: value.into(),
+            },
+        },
+    })
+}
+
 fn wait_for_text(text: &str, timeout_s: f64, click: bool, glide_ms: f64) -> Kind {
+    wait_for_text_on(STAR_PAGE, text, timeout_s, click, glide_ms)
+}
+
+fn wait_for_text_on(page: &str, text: &str, timeout_s: f64, click: bool, glide_ms: f64) -> Kind {
     Kind::DetectText(DetectText {
-        target: exact(text, timeout_s),
+        target: exact(text, timeout_s, page),
         then: ThenClick {
             click,
             ..ThenClick::default()
@@ -267,11 +295,69 @@ fn wait_for_text(text: &str, timeout_s: f64, click: bool, glide_ms: f64) -> Kind
     })
 }
 
+/// The page titled `title` brought to the front: any window showing it,
+/// restored and raised (a browser that opens a page while Macronaut has
+/// the front may not take it by itself). Only a tab the run opened can
+/// carry that title, so raising it is safe.
+fn opened(title: &str, timeout_s: f64) -> Kind {
+    Kind::If(If {
+        condition: Condition {
+            negate: false,
+            test: Test::Window(WindowTarget {
+                title: title.into(),
+                anywhere: true,
+                bring_front: true,
+                timeout_s,
+                ..WindowTarget::default()
+            }),
+        },
+    })
+}
+
+/// The project page in front: its title names it. `maximized` asks for a
+/// size as well. Looks ten times a second, and never reads the screen.
+fn page_in_front(timeout_s: f64, maximized: Option<bool>) -> Kind {
+    Kind::If(If {
+        condition: Condition {
+            negate: false,
+            test: Test::Window(WindowTarget {
+                title: STAR_PAGE.into(),
+                timeout_s,
+                maximized,
+                ..WindowTarget::default()
+            }),
+        },
+    })
+}
+
 /// The width of the showcase's frames: seven columns of nodes.
-const STAR_W: f64 = 6.0 * COL + 280.0;
+const STAR_W: f64 = 7.0 * COL + 280.0;
+
+/// The showcase's step that waits on GitHub's sign-in page: while the run is
+/// in it, the app shows a small note asking to sign in.
+pub const SIGN_IN_WAIT: &str = "wait for your sign-in";
+/// The showcase's step right after that wait: the note goes away.
+pub const SIGN_IN_BACK: &str = "back on the page?";
+/// The note the app shows while the showcase waits for a sign-in.
+pub const SIGN_IN_NOTE: &str = "Sign in to GitHub (or create a free account). Macronaut stars it as soon as \
+you are back on the project page. Esc stops.";
+/// How long the showcase waits for a sign-in, in seconds.
+const SIGN_IN_S: f64 = 300.0;
+/// How long the showcase waits for the browser to show the page (a browser
+/// that was closed may take a while to start).
+const PAGE_OPEN_S: f64 = 30.0;
+/// How long it waits for the page's buttons once the title is there.
+const PAGE_LOAD_S: f64 = 15.0;
+/// The glide to the Star button, in milliseconds: long enough to see.
+const GLIDE_MS: f64 = 300.0;
 
 /// The page the showcase stars.
 pub const STAR_URL: &str = "https://github.com/gtjevptje/Macronaut";
+/// How the project page's window title names it: GitHub titles it
+/// "owner/name: description" (sometimes after "GitHub - "); the colon
+/// tells it from the project's other pages and from a tab still loading,
+/// which shows its address.
+pub const STAR_PAGE: &str = "gtjevptje/Macronaut:";
 
 /// The Run box: a dialog box (`#32770`) of Explorer. Program and class read
 /// the same in every Windows version, language and theme, unlike its title
@@ -283,28 +369,31 @@ fn run_box(timeout_s: f64) -> Condition {
             program: "explorer.exe".into(),
             class: "#32770".into(),
             timeout_s,
-            maximized: None,
+            ..WindowTarget::default()
         }),
     }
 }
 
-/// The first-launch showcase. Every key goes to a window it has just
-/// checked: the address only into the Run box (known by its program and
-/// window kind, never by its words, so any Windows language will do),
-/// Enter only while the Run box is still in front, and GitHub's page gets
-/// nothing before it has been read. Every read is in the window in front
-/// only. It stars once, on the exact word Star, never when it is starred
-/// already and never when GitHub is signed out; whatever does not look
-/// right ends the run and says why.
+/// The first-launch showcase. A project page already in front in some
+/// window is used as it is, brought to the front; otherwise it opens the
+/// page itself. Every read and the click need the window in front to be
+/// that page (its title names it), the same window from the read to the
+/// click. Every key goes to a window it has just checked: the address only
+/// into the Run box (known by its program and window kind, never by its
+/// words, so any Windows language will do), Enter only while the Run box is
+/// still in front, and Ctrl+W only to a tab it opened. It stars once, on
+/// the exact word Star, after reading twice that it is not starred, never
+/// when GitHub is signed out; whatever does not look right ends the run
+/// without a click and says why.
 fn star_macronaut() -> Script {
     let mut g = Graph::new();
     // The top of each section; a section holds one to three rows of nodes.
     let row = |i: f64| match i as u8 {
         0 => 0.0,
-        1 => 360.0,
-        2 => 770.0,
-        3 => 770.0,
-        _ => 1430.0,
+        1 => 400.0,
+        2 => 810.0,
+        3 => 810.0,
+        _ => 1580.0,
     };
     let col = |i: f64| i * COL;
     g.frame(
@@ -312,37 +401,80 @@ fn star_macronaut() -> Script {
          the screen and stars the project once: never when it is starred already, never when you are signed out. \
          Every step checks the screen first. Esc stops it at any time.",
         FRAME_X,
-        -230.0,
+        -570.0,
         STAR_W,
         130.0,
     );
 
     // 1. Open the page, typing only into the Run box.
     g.frame(
-        "1 · Open the page\nWin+R; the address goes in only once the Run box is in front, and Enter only while it \
-         still is. The Run box is known by its program and kind, so any Windows language works.",
+        "1 · Open the page\nA Macronaut page you have open in front of a window is used as it is. Otherwise it \
+         opens one: Win+R; the address goes in only once the Run box is in front, and Enter only while it still \
+         is. The Run box is known by its program and kind, so any Windows language works.",
         FRAME_X,
-        row(0.0) - 70.0,
+        row(0.0) - 410.0,
         STAR_W,
-        280.0,
+        660.0,
     );
     let start = g.add("", Kind::Start, col(0.0), row(0.0));
-    let open_run = g.add("open Run", key_combo(&["win", "r"]), col(1.0), row(0.0));
+    let room = g.add(
+        "not resized yet",
+        set("resized", SetOp::Set, "no"),
+        col(1.0),
+        row(0.0) - 280.0,
+    );
+    let no_wait = g.add(
+        "no sign-in wait yet",
+        set("signin", SetOp::Set, "no"),
+        col(2.0),
+        row(0.0) - 280.0,
+    );
+    let open_before = g.add(
+        "your page open?",
+        Kind::If(If {
+            condition: Condition {
+                negate: false,
+                test: Test::Window(WindowTarget {
+                    title: STAR_PAGE.into(),
+                    anywhere: true,
+                    ..WindowTarget::default()
+                }),
+            },
+        }),
+        col(3.0),
+        row(0.0) - 280.0,
+    );
+    let yours = g.add(
+        "use your page",
+        set("own_tab", SetOp::Set, "no"),
+        col(4.0),
+        row(0.0) - 280.0,
+    );
+    let mine = g.add(
+        "open one",
+        set("own_tab", SetOp::Set, "yes"),
+        col(1.0),
+        row(0.0) - 130.0,
+    );
+    let open_run = g.add("open Run", key_combo(&["win", "r"]), col(2.0), row(0.0));
     let up = g.add(
         "Run box in front?",
         Kind::If(If {
             condition: run_box(3.0),
         }),
-        col(2.0),
+        col(3.0),
         row(0.0),
     );
     let address = g.add(
         "type the address",
         Kind::Type(TypeText {
             text: STAR_URL.into(),
+            // The Run box is a plain Windows field: three times the safe
+            // pace games need, about 0.4 s for the address.
+            speed_cps: 100.0,
             ..TypeText::default()
         }),
-        col(3.0),
+        col(4.0),
         row(0.0) - 20.0,
     );
     let still = g.add(
@@ -350,104 +482,132 @@ fn star_macronaut() -> Script {
         Kind::If(If {
             condition: run_box(0.0),
         }),
-        col(4.0),
+        col(5.0),
         row(0.0) - 20.0,
     );
-    let go = g.add("go", key("enter", 1), col(5.0), row(0.0) - 20.0);
+    let go = g.add("go", key("enter", 1), col(6.0), row(0.0) - 20.0);
     let no_run = g.add(
         "the Run box did not open",
         Kind::End,
-        col(3.0),
-        row(0.0) + 110.0,
+        col(4.0),
+        row(0.0) + 130.0,
     );
     let lost_run = g.add(
         "the Run box lost the front",
         Kind::End,
-        col(5.0),
-        row(0.0) + 110.0,
+        col(6.0),
+        row(0.0) + 130.0,
     );
-    g.chain(&[&start, &open_run, &up]);
+    g.chain(&[&start, &room, &no_wait, &open_before]);
+    g.wire(&open_before, Port::True, &yours);
+    g.wire(&open_before, Port::False, &mine);
+    g.chain(&[&mine, &open_run, &up]);
     g.wire(&up, Port::True, &address);
     g.wire(&up, Port::False, &no_run);
     g.chain(&[&address, &still]);
     g.wire(&still, Port::True, &go);
     g.wire(&still, Port::False, &lost_run);
 
-    // 2. Wait for GitHub, reading the screen twice a second.
+    // 2. Wait for GitHub: its title first (cheap, ten times a second), then
+    // its buttons.
     g.frame(
-        "2 · Wait for GitHub by reading the screen\nLooks for the word Fork in the window in front twice a second, \
-         and counts the time in a variable.",
+        "2 · Wait for GitHub\nWaits until a window is titled as the project page, ten times a second, and brings it \
+         to the front. Then it reads the screen until the word Code shows (Fork is greyed out on your own \
+         projects). A page that will not come forward gets nothing.",
         FRAME_X,
         row(1.0) - 70.0,
         STAR_W,
-        350.0,
+        330.0,
     );
-    let clock = g.add(
-        "start the clock",
-        set("waited_s", SetOp::Set, "0"),
+    let your_front = g.add(
+        "your page in front?",
+        opened(STAR_PAGE, 3.0),
+        col(5.0),
+        row(0.0) - 280.0,
+    );
+    let in_front = g.add(
+        "page in front?",
+        opened(STAR_PAGE, PAGE_OPEN_S),
         col(0.0),
         row(1.0),
     );
-    let until = g.add(
-        "until GitHub shows",
-        Kind::Loop(Loop {
-            mode: LoopMode::Until,
-            max_iters: 40,
-            condition: sees("Fork", 0.0),
-            ..Loop::default()
+    let loaded = g.add(
+        "page loaded?",
+        Kind::If(If {
+            condition: sees("Code", PAGE_LOAD_S),
         }),
-        col(1.0),
-        row(1.0),
-    );
-    let tick = g.add("half a second", wait(500.0), col(2.0), row(1.0));
-    let count = g.add(
-        "count it",
-        set("waited_s", SetOp::Add, "0.5"),
         col(3.0),
         row(1.0),
     );
-    let there = g.add(
-        "is GitHub there?",
+    let behind_q = g.add(
+        "opened behind?",
         Kind::If(If {
-            // The loop stops at Fork or after 40 ticks (20 s): the clock
-            // tells which, without reading the screen again.
             condition: Condition {
                 negate: false,
-                test: Test::Var {
-                    name: "waited_s".into(),
-                    op: CmpOp::Lt,
-                    value: "20".into(),
-                },
+                test: Test::Window(WindowTarget {
+                    title: STAR_PAGE.into(),
+                    anywhere: true,
+                    ..WindowTarget::default()
+                }),
             },
         }),
-        col(2.0),
-        row(1.0) + 130.0,
-    );
-    let no_page = g.add("GitHub did not open", Kind::End, col(3.0), row(1.0) + 200.0);
-    let room = g.add(
-        "not resized yet",
-        set("resized", SetOp::Set, "no"),
         col(0.0),
         row(1.0) + 130.0,
     );
-    g.wire(&go, Port::Out, &clock);
-    g.chain(&[&clock, &room, &until]);
-    g.wire(&until, Port::Body, &tick);
-    g.chain(&[&tick, &count, &until]);
-    g.wire(&until, Port::Done, &there);
-    g.wire(&there, Port::False, &no_page);
+    let behind = g.add(
+        "GitHub opened behind another window",
+        Kind::End,
+        col(1.0),
+        row(1.0) + 200.0,
+    );
+    let no_page = g.add("GitHub did not open", Kind::End, col(0.0), row(1.0) + 200.0);
+    let not_loaded = g.add(
+        "the GitHub page did not load",
+        Kind::End,
+        col(2.0),
+        row(1.0) + 130.0,
+    );
+    g.wire(&yours, Port::Out, &your_front);
+    g.wire(&your_front, Port::True, &loaded);
+    // Yours will not come forward: open one instead.
+    g.wire(&your_front, Port::False, &mine);
+    g.wire(&go, Port::Out, &in_front);
+    g.wire(&in_front, Port::True, &loaded);
+    g.wire(&in_front, Port::False, &behind_q);
+    g.wire(&behind_q, Port::True, &behind);
+    g.wire(&behind_q, Port::False, &no_page);
+    // Code never showed: still the page in front means it did not load;
+    // another window in front means it lost the front.
+    let still_page = g.add(
+        "still the page in front?",
+        page_in_front(0.0, None),
+        col(3.0),
+        row(1.0) + 130.0,
+    );
+    let lost_load = g.add(
+        "the GitHub page lost the front",
+        Kind::End,
+        col(4.0),
+        row(1.0) + 200.0,
+    );
+    g.wire(&loaded, Port::False, &still_page);
+    g.wire(&still_page, Port::True, &not_loaded);
+    g.wire(&still_page, Port::False, &lost_load);
 
     // 3. Star it, only when signed in and not starred yet.
     g.frame(
         "3 · Star it\nNo scrolling: the buttons sit at the top of the page. Starred already: it thanks you at once. \
          Otherwise it checks you are signed in: Watch or Unwatch next to Fork (signed out shows Notifications there, \
-         and it asks you to sign in). Then one click, on the exact word Star, and it checks that the star took. A \
-         narrow window shows the Star button without its word: then it maximises the browser once and looks again \
-         (it is put back afterwards). Each ending is kept in a variable.",
+         and it asks you to sign in). It reads once more that the page is not starred, then one click, on the exact \
+         word Star, only in the window it read, and it checks that the star took. A narrow window hides the button \
+         words: when Watch, Unwatch and Notifications all miss, or the Star button shows without its word, it \
+         maximises the browser once and looks again (it is put back afterwards). Signed out, the click opens \
+         GitHub's sign-in page: it waits there up to 5 minutes, sends no key, and stars once you are back on the \
+         project page. Each ending is kept in a variable.",
         FRAME_X,
         row(3.0) - 70.0,
         STAR_W,
-        630.0,
+        730.0,
     );
     let watch = g.add(
         "signed in? (Watch)",
@@ -482,7 +642,8 @@ fn star_macronaut() -> Script {
     let starred = g.add(
         "already starred?",
         Kind::If(If {
-            condition: sees("Starred", 1.5),
+            // Code was read: the page is drawn, Starred with it. One read.
+            condition: sees("Starred", 0.0),
         }),
         col(0.0),
         row(3.0) + 90.0,
@@ -493,16 +654,25 @@ fn star_macronaut() -> Script {
         col(1.0),
         row(3.0) + 5.0,
     );
+    let recheck = g.add(
+        "still not starred?",
+        Kind::If(If {
+            // A second read right before the click: one misread of
+            // Starred must never become a click that takes the star away.
+            condition: sees("Starred", 0.0),
+        }),
+        col(2.0),
+        row(3.0) + 90.0,
+    );
     let click_star = g.add(
         "click Star",
-        wait_for_text("Star", 3.0, true, 700.0),
-        col(2.0),
+        wait_for_text("Star", 3.0, true, GLIDE_MS),
+        col(3.0),
         row(3.0) + 160.0,
     );
-    let beat = g.add("a beat", wait(1000.0), col(3.0), row(3.0) + 160.0);
     let confirm = g.add(
         "did it take?",
-        wait_for_text("Starred", 6.0, false, 0.0),
+        wait_for_text("Starred", 3.0, false, 0.0),
         col(4.0),
         row(3.0) + 160.0,
     );
@@ -524,58 +694,134 @@ fn star_macronaut() -> Script {
         col(5.0),
         row(3.0) + 270.0,
     );
+    let r_lost = g.add(
+        "",
+        set("ending", SetOp::Set, "lost"),
+        col(4.0),
+        row(3.0) + 330.0,
+    );
     // Starred first: only a signed-in page shows it, so the common
     // "already" ending needs one read once GitHub is there.
-    g.wire(&there, Port::True, &starred);
+    g.wire(&loaded, Port::True, &starred);
     g.wire(&starred, Port::True, &r_already);
     g.wire(&starred, Port::False, &watch);
-    g.wire(&watch, Port::True, &click_star);
+    g.wire(&watch, Port::True, &recheck);
     g.wire(&watch, Port::False, &unwatch);
-    g.wire(&unwatch, Port::True, &click_star);
+    g.wire(&unwatch, Port::True, &recheck);
     g.wire(&unwatch, Port::False, &notifications);
-    // Only GitHub's own signed-out button says signed out; when neither
-    // shows (a very narrow window), it tries: a click signed out only opens
-    // GitHub's sign-in page, and the star check then reports it.
-    g.wire(&notifications, Port::True, &r_sign);
-    g.wire(&notifications, Port::False, &click_star);
-    g.chain(&[&click_star, &beat, &confirm, &r_done]);
+    // Only GitHub's own signed-out button (or its sign-in page, below) says
+    // signed out: the browser's own "Sign in" never does.
+    // Signed out: the Star click opens GitHub's sign-in page, which sends
+    // you back here after signing in; the wait below takes it from there.
+    g.wire(&notifications, Port::True, &recheck);
+    g.wire(&recheck, Port::True, &r_already);
+    g.wire(&recheck, Port::False, &click_star);
+    // No Watch, Unwatch or Notifications: a narrow window shows those
+    // buttons as bare icons. Make room once and read the header again;
+    // already maximised (or made room), it tries the click.
+    let tried_signs = g.add(
+        "made room for the words?",
+        is("resized", "yes"),
+        col(0.0),
+        row(3.0) + 330.0,
+    );
+    let narrow_signs = g.add(
+        "not maximised? ",
+        page_in_front(0.0, Some(false)),
+        col(0.0),
+        row(3.0) + 440.0,
+    );
+    g.wire(&notifications, Port::False, &tried_signs);
+    g.wire(&tried_signs, Port::True, &recheck);
+    g.wire(&tried_signs, Port::False, &narrow_signs);
+    g.wire(&narrow_signs, Port::False, &recheck);
+    // "did it take?" waits for Starred by itself: no fixed beat first.
+    g.chain(&[&click_star, &confirm, &r_done]);
+    // Signed out: the click opened GitHub's sign-in page. Wait there (once)
+    // for the project page to come back, sending no key: someone may be
+    // typing a password. Back, it reads the page again from the top.
+    let login = g.add(
+        "sign-in page?",
+        Kind::If(If {
+            condition: sees_on_github("Sign in to GitHub"),
+        }),
+        col(3.0),
+        row(3.0) + 550.0,
+    );
+    let login_form = g.add(
+        "sign-in form?",
+        Kind::If(If {
+            condition: sees_on_github("Username or email address"),
+        }),
+        col(4.0),
+        row(3.0) + 550.0,
+    );
+    let first_wait = g.add(
+        "first sign-in page?",
+        is("signin", "no"),
+        col(5.0),
+        row(3.0) + 550.0,
+    );
+    let signin_mark = g.add(
+        "waited once",
+        set("signin", SetOp::Set, "yes"),
+        col(6.0),
+        row(3.0) + 550.0,
+    );
+    let signin_wait = g.add(
+        SIGN_IN_WAIT,
+        page_in_front(SIGN_IN_S, None),
+        col(7.0),
+        row(3.0) + 550.0,
+    );
+    let signin_back = g.add(
+        SIGN_IN_BACK,
+        Kind::If(If {
+            condition: sees("Code", PAGE_LOAD_S),
+        }),
+        col(7.0),
+        row(3.0) + 330.0,
+    );
+    // The star did not show, and it is not the sign-in page: the page is
+    // still in front (the click did not take) or it lost the front.
+    let still_page = g.add(
+        "page still in front?",
+        page_in_front(0.0, None),
+        col(5.0),
+        row(3.0) + 440.0,
+    );
+    g.wire(&confirm, Port::Error, &login);
+    g.wire(&login, Port::True, &first_wait);
+    g.wire(&login, Port::False, &login_form);
+    g.wire(&login_form, Port::True, &first_wait);
+    g.wire(&login_form, Port::False, &still_page);
+    g.wire(&still_page, Port::True, &r_show);
+    g.wire(&still_page, Port::False, &r_lost);
+    g.wire(&first_wait, Port::True, &signin_mark);
+    g.wire(&first_wait, Port::False, &r_sign);
+    g.chain(&[&signin_mark, &signin_wait]);
+    g.wire(&signin_wait, Port::True, &signin_back);
+    g.wire(&signin_wait, Port::False, &r_sign);
+    g.wire(&signin_back, Port::True, &starred);
+    g.wire(&signin_back, Port::False, &r_sign);
     // No word Star: a narrow window shows the button as a bare star. Make
     // room once (only GitHub in front, only a window that is not maximised
     // yet), then look again from the top; the end puts the window back.
     let tried = g.add(
         "made room already?",
-        Kind::If(If {
-            condition: Condition {
-                negate: false,
-                test: Test::Var {
-                    name: "resized".into(),
-                    op: CmpOp::Eq,
-                    value: "yes".into(),
-                },
-            },
-        }),
+        is("resized", "yes"),
         col(2.0),
         row(3.0) + 440.0,
     );
     let gh_room = g.add(
-        "GitHub in front?",
-        Kind::If(If {
-            condition: sees("Fork", 0.0),
-        }),
+        "GitHub in front? ",
+        page_in_front(0.0, None),
         col(3.0),
         row(3.0) + 440.0,
     );
     let narrow = g.add(
         "not maximised?",
-        Kind::If(If {
-            condition: Condition {
-                negate: false,
-                test: Test::Window(WindowTarget {
-                    maximized: Some(false),
-                    ..WindowTarget::default()
-                }),
-            },
-        }),
+        page_in_front(0.0, Some(false)),
         col(4.0),
         row(3.0) + 440.0,
     );
@@ -583,29 +829,42 @@ fn star_macronaut() -> Script {
         "make room",
         key_combo(&["win", "up"]),
         col(5.0),
-        row(3.0) + 440.0,
+        row(3.0) + 650.0,
     );
     let note_grow = g.add(
         "",
         set("resized", SetOp::Set, "yes"),
         col(6.0),
+        row(3.0) + 650.0,
+    );
+    // Event-driven: on as soon as Windows says it is maximised, then a
+    // moment for the page to lay itself out again.
+    let maxed = g.add(
+        "maximised?",
+        page_in_front(2.0, Some(true)),
+        col(6.0),
         row(3.0) + 440.0,
     );
-    let settle = g.add("let it redraw", wait(1000.0), col(6.0), row(3.0) + 330.0);
+    let settle = g.add("let it redraw", wait(300.0), col(6.0), row(3.0) + 330.0);
     g.wire(&click_star, Port::Error, &tried);
     g.wire(&tried, Port::True, &r_button);
     g.wire(&tried, Port::False, &gh_room);
     g.wire(&gh_room, Port::True, &narrow);
-    g.wire(&gh_room, Port::False, &r_button);
+    g.wire(&gh_room, Port::False, &r_lost);
     g.wire(&narrow, Port::True, &grow);
     g.wire(&narrow, Port::False, &r_button);
-    g.chain(&[&grow, &note_grow, &settle, &starred]);
-    g.wire(&confirm, Port::Error, &r_show);
+    g.wire(&narrow_signs, Port::True, &grow);
+    g.chain(&[&grow, &note_grow, &maxed]);
+    g.wire(&maxed, Port::True, &settle);
+    g.wire(&maxed, Port::False, &settle);
+    g.wire(&settle, Port::Out, &starred);
 
-    // 5. Leave it as it was: close the tab it opened, then say how it went.
+    // 4. Leave it as it was: close the tab it opened, then say how it went.
     g.frame(
-        "4 · Leave no trace\nPuts the browser window back if it made room, then closes the GitHub tab it opened (Ctrl+W), \
-         each only while GitHub is the window in front, so everything is as it was. Then it ends with what happened.",
+        "4 · Leave no trace\nPuts the browser window back if it made room, then closes the GitHub tab if it opened it \
+         (Ctrl+W; a page you had open stays), each only while that page is the window in front, so everything is \
+         as it was. Then it ends with what \
+         happened.",
         FRAME_X,
         row(4.0) - 70.0,
         STAR_W,
@@ -613,9 +872,7 @@ fn star_macronaut() -> Script {
     );
     let gh_front = g.add(
         "GitHub still in front?",
-        Kind::If(If {
-            condition: sees("Fork", 2.0),
-        }),
+        page_in_front(1.0, None),
         col(3.0),
         row(4.0),
     );
@@ -627,24 +884,13 @@ fn star_macronaut() -> Script {
     );
     let resized = g.add(
         "did it make room?",
-        Kind::If(If {
-            condition: Condition {
-                negate: false,
-                test: Test::Var {
-                    name: "resized".into(),
-                    op: CmpOp::Eq,
-                    value: "yes".into(),
-                },
-            },
-        }),
+        is("resized", "yes"),
         col(0.0),
         row(4.0),
     );
     let gh_back = g.add(
         "GitHub in front?",
-        Kind::If(If {
-            condition: sees("Fork", 2.0),
-        }),
+        page_in_front(1.0, None),
         col(1.0),
         row(4.0),
     );
@@ -654,14 +900,22 @@ fn star_macronaut() -> Script {
         col(2.0),
         row(4.0) - 30.0,
     );
-    for r in [&r_sign, &r_already, &r_done, &r_button, &r_show] {
+    for r in [&r_sign, &r_already, &r_done, &r_button, &r_show, &r_lost] {
         g.wire(r, Port::Out, &resized);
     }
+    // Your own page stays open; only a tab it opened is closed.
+    let own_q = g.add(
+        "its own tab?",
+        is("own_tab", "yes"),
+        col(3.0),
+        row(4.0) + 130.0,
+    );
     g.wire(&resized, Port::True, &gh_back);
-    g.wire(&resized, Port::False, &gh_front);
+    g.wire(&resized, Port::False, &own_q);
     g.wire(&gh_back, Port::True, &shrink);
-    g.wire(&gh_back, Port::False, &gh_front);
-    g.chain(&[&shrink, &gh_front]);
+    g.wire(&gh_back, Port::False, &own_q);
+    g.chain(&[&shrink, &own_q]);
+    g.wire(&own_q, Port::True, &gh_front);
     g.wire(&gh_front, Port::True, &close_tab);
     // How it ended: one If per ending, each with its own End.
     let endings = [
@@ -673,31 +927,19 @@ fn star_macronaut() -> Script {
             "you are not signed in to GitHub: sign in, then run me again",
         ),
         ("no button", "no Star button in sight"),
+        ("lost", "the GitHub page lost the front"),
     ];
     let mut prev: Option<String> = None;
     for (i, (value, words)) in endings.iter().enumerate() {
-        let x = col(2.0 + i as f64);
-        let ask = g.add(
-            "",
-            Kind::If(If {
-                condition: Condition {
-                    negate: false,
-                    test: Test::Var {
-                        name: "ending".into(),
-                        op: CmpOp::Eq,
-                        value: (*value).into(),
-                    },
-                },
-            }),
-            x,
-            row(4.0) + 120.0,
-        );
+        let x = col(1.0 + i as f64);
+        let ask = g.add("", is("ending", value), x, row(4.0) + 120.0);
         let end = g.add(words, Kind::End, x, row(4.0) + 240.0);
         g.wire(&ask, Port::True, &end);
         match &prev {
             None => {
                 g.wire(&close_tab, Port::Out, &ask);
                 g.wire(&gh_front, Port::False, &ask);
+                g.wire(&own_q, Port::False, &ask);
             }
             Some(p) => g.wire(p, Port::False, &ask),
         }
@@ -777,6 +1019,36 @@ fn write_missing(dir: &Path, skip: &[&str]) -> Vec<String> {
         }
     }
     written
+}
+
+/// The showcase exactly as 2.5.0 wrote it into a library.
+const STAR_2_5_0: &str = include_str!("starters/star-macronaut-2.5.0.json");
+/// The showcase exactly as 2.5.1 wrote it into a library.
+const STAR_2_5_1: &str = include_str!("starters/star-macronaut-2.5.1.json");
+
+/// Bring an untouched older showcase in the library up to this version's:
+/// when the library's Star Macronaut is a flow 2.5.0 or 2.5.1 shipped (the
+/// same script, whatever its layout), it is replaced by the built one. A copy the
+/// user edited, a missing one or one that does not read stays as it is.
+/// Returns whether it replaced the file. Never fails.
+pub fn refresh_star(dir: &Path) -> bool {
+    let path = dir.join(format!("{STAR_MACRONAUT}.json"));
+    if !path.is_file() {
+        return false;
+    }
+    let Ok((have, _)) = crate::library::load(&path) else {
+        return false;
+    };
+    let shipped = [STAR_2_5_0, STAR_2_5_1]
+        .iter()
+        .filter_map(|j| serde_json::from_str::<Script>(j).ok());
+    if !shipped.into_iter().any(|old| old == have) {
+        return false;
+    }
+    let Some((_, built)) = all().into_iter().find(|(n, _)| *n == STAR_MACRONAUT) else {
+        return false;
+    };
+    built != have && save_atomic(&path, &built).is_ok()
 }
 
 /// Seed on the first run that ever asks, and never again: `seeded` is the

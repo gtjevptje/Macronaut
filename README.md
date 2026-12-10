@@ -212,7 +212,7 @@ Windows 10 or 11 and Rust 1.95 or newer.
 
 ```powershell
 git clone https://github.com/gtjevptje/Macronaut
-cd Macronaut
+cd Macronaut/crates
 cargo run --release -p macronaut      # build and run it
 cargo test --workspace                # the test suite
 ```

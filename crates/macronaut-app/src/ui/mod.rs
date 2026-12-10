@@ -5,7 +5,9 @@
 
 pub mod actions;
 pub mod bottombar;
+pub mod clear_hint;
 pub mod clicker;
+pub mod coach;
 pub mod editors;
 pub mod help;
 pub mod icons;
@@ -86,13 +88,16 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     crate::outside::show(app, &ctx, sk, a.below_title);
     app.ui.toasts.show(&ctx, sk, a.canvas);
     zoom_hint::show(app, &ctx, sk, a.canvas);
+    clear_hint::show(app, &ctx, sk, a.canvas);
 
     hotkeys(app, &ctx);
     if app.run.tick(std::time::Instant::now()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
     crate::runner::pump(app, &ctx);
+    crate::history::on_frame(app, &ctx);
     app.dirty = app.script != app.saved;
+    clear_hint::after_frame(app);
     crate::store::on_frame(app, &ctx);
     if !maximised {
         resize_edges(&ctx, sk, full);
@@ -236,6 +241,47 @@ mod tests {
             self.settle();
         }
 
+        /// A key with modifiers, as one event of one frame.
+        fn chord(&mut self, key: Key, modifiers: egui::Modifiers) {
+            self.frame(vec![Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }]);
+            self.settle();
+        }
+
+        fn ctrl(&mut self, key: Key) {
+            self.chord(key, egui::Modifiers::COMMAND);
+        }
+
+        /// Where a node's centre is on screen.
+        fn node_centre(&self, i: usize) -> Pos2 {
+            let n = &self.app.script.nodes[i];
+            let d = &self.app.design;
+            let scene =
+                pos2(n.pos[0] as f32, n.pos[1] as f32) + vec2(d.n("node_w"), d.n("node_h")) / 2.0;
+            let view = self.app.canvas.view_rect();
+            view.min + (scene - self.app.canvas.pan.to_pos2()) * self.app.canvas.zoom
+        }
+
+        /// Selects a node and deletes it with Delete, the pointer over it.
+        fn delete_node(&mut self, i: usize) {
+            let at = self.node_centre(i);
+            let before = self.app.script.nodes.len();
+            let id = self.app.script.nodes[i].id.clone();
+            self.app.canvas.selected = [id].into_iter().collect();
+            self.frame(vec![Event::PointerMoved(at)]);
+            self.key(Key::Delete);
+            assert_eq!(
+                self.app.script.nodes.len(),
+                before - 1,
+                "Delete took the node"
+            );
+        }
+
         fn areas(&self) -> layout::Areas {
             layout::areas(
                 Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 780.0)),
@@ -325,5 +371,133 @@ mod tests {
         assert_eq!(hotkey_key("f8"), Some(Key::F8));
         assert_eq!(hotkey_key("F12"), Some(Key::F12));
         assert_eq!(hotkey_key("ctrl+f8"), None);
+    }
+
+    #[test]
+    fn ctrl_z_undoes_a_delete_and_ctrl_y_or_ctrl_shift_z_redoes_it() {
+        let mut h = Harness::new();
+        let before = h.app.script.clone();
+        h.delete_node(3);
+        let after = h.app.script.clone();
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.script, before, "Ctrl+Z brings the node back");
+        assert!(!h.app.dirty, "back where it was saved");
+        h.ctrl(Key::Y);
+        assert_eq!(h.app.script, after, "Ctrl+Y puts it back");
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.script, before);
+        h.chord(Key::Z, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT);
+        assert_eq!(h.app.script, after, "Ctrl+Shift+Z redoes too");
+        h.ctrl(Key::Y);
+        assert_eq!(h.app.script, after, "nothing more to redo");
+    }
+
+    #[test]
+    fn a_new_edit_after_an_undo_drops_the_redo() {
+        let mut h = Harness::new();
+        let before = h.app.script.clone();
+        h.delete_node(3);
+        h.ctrl(Key::Z);
+        h.app.script.nodes.truncate(2);
+        h.settle();
+        let edited = h.app.script.clone();
+        h.ctrl(Key::Y);
+        assert_eq!(h.app.script, edited, "the old redo is gone");
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.script, before);
+    }
+
+    #[test]
+    fn a_drag_over_many_frames_is_one_undo_step() {
+        let mut h = Harness::new();
+        let before = h.app.script.clone();
+        let from = h.node_centre(3);
+        assert!(h.app.canvas.view_rect().contains(from), "{from:?}");
+        h.frame(vec![Event::PointerMoved(from)]);
+        let press = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        h.frame(vec![press(from, true)]);
+        let mut at = from;
+        for _ in 0..12 {
+            at += vec2(15.0, 10.0);
+            h.frame(vec![Event::PointerMoved(at)]);
+        }
+        h.frame(vec![press(at, false)]);
+        h.settle();
+        assert_ne!(
+            h.app.script.nodes[3].pos, before.nodes[3].pos,
+            "the drag moved the node"
+        );
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.script, before, "one Ctrl+Z undoes the whole drag");
+    }
+
+    #[test]
+    fn ctrl_z_leaves_the_script_alone_while_a_text_field_has_focus() {
+        let mut h = Harness::new();
+        h.delete_node(3);
+        let after = h.app.script.clone();
+        h.app.ui.renaming = Some("typing".into());
+        h.settle();
+        assert!(h.ctx.text_edit_focused(), "the name field has focus");
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.script, after, "the field gets its own Ctrl+Z");
+        h.key(Key::Escape);
+        assert!(!h.ctx.text_edit_focused());
+        h.ctrl(Key::Z);
+        assert_eq!(
+            h.app.script.nodes.len(),
+            after.nodes.len() + 1,
+            "out of the field it undoes"
+        );
+    }
+
+    #[test]
+    fn a_rename_is_one_undo_step() {
+        let mut h = Harness::new();
+        h.app.ui.renaming = Some("Renamed".into());
+        h.settle();
+        h.key(Key::Enter);
+        assert_eq!(h.app.name, "Renamed");
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.name, "test");
+        h.ctrl(Key::Y);
+        assert_eq!(h.app.name, "Renamed");
+    }
+
+    #[test]
+    fn opening_another_script_starts_a_fresh_history() {
+        let mut h = Harness::new();
+        h.delete_node(3);
+        let other = macronaut_core::script::Script::blank();
+        h.app.script = other.clone();
+        h.app.saved = other.clone();
+        h.settle();
+        h.ctrl(Key::Z);
+        assert_eq!(
+            h.app.script, other,
+            "undo never brings back the last script"
+        );
+    }
+
+    #[test]
+    fn ctrl_s_saves_the_open_script_like_the_save_button() {
+        let tmp = crate::store::tests::TempDir::new("ctrl-s");
+        let data = tmp.data();
+        std::fs::create_dir_all(data.scripts_dir()).unwrap();
+        let mut h = Harness::new();
+        h.app.data = Some(data.clone());
+        h.delete_node(3);
+        assert!(h.app.dirty);
+        h.ctrl(Key::S);
+        assert!(!h.app.dirty, "saved");
+        let path = h.app.path.clone().expect("the script has a file now");
+        assert!(path.is_file());
+        assert_eq!(path, data.scripts_dir().join("test.json"));
+        assert_eq!(h.app.ui.toasts.text(), Some("Saved"));
     }
 }

@@ -305,6 +305,9 @@ settings! {
     usage_day: String = String::new(),
     /// Last counted ISO week.
     usage_week: String = String::new(),
+    /// The once-per-copy counter assets already fetched, space-separated
+    /// (welcome and showcase events, the use answer).
+    usage_once: String = String::new(),
     /// ask/on/off.
     crash_reports: String = "ask".into(),
     /// Launches so far (star question).
@@ -313,6 +316,8 @@ settings! {
     star_asked: bool = false,
     /// The first-launch welcome, offering the showcase, was shown.
     welcome_shown: bool = false,
+    /// The "What do you use Macronaut for?" pop-up was shown (third launch).
+    use_asked: bool = false,
     /// Star Macronaut saw this user's star on GitHub: no star pop-up ever
     /// again, updates included.
     github_starred: bool = false,
@@ -583,9 +588,12 @@ mod tests {
         assert_eq!(s.last_face, "basic");
         assert!(!s.always_on_top);
         assert_eq!((s.advanced_w, s.advanced_h), (980, 700));
-        // Every field of the 2.3.7 dataclass, and the remaster's welcome.
-        assert_eq!(KEYS.len(), 74);
+        // Every field of the 2.3.7 dataclass, the remaster's welcome and its
+        // once-per-copy counts.
+        assert_eq!(KEYS.len(), 76);
         assert!(KEYS.contains(&"welcome_shown"));
+        assert!(KEYS.contains(&"usage_once"));
+        assert!(KEYS.contains(&"use_asked"));
         assert!(KEYS.contains(&"github_starred"));
         assert!(KEYS.contains(&"zoom_hint_shown"));
         assert_eq!(KEYS.first(), Some(&"button"));

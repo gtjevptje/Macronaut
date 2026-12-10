@@ -83,9 +83,13 @@ pub fn condition(c: &Condition) -> String {
             t.y,
             if t.color.is_empty() { "?" } else { &t.color }
         ),
+        Test::Window(t) if t.anywhere && t.bring_front => {
+            format!("{neg}any window titled {}, brought to the front", t.title)
+        }
+        Test::Window(t) if t.anywhere => format!("{neg}any window titled {}", t.title),
         Test::Window(t) => {
             format!(
-                "{neg}window {}{}",
+                "{neg}window {}{}{}",
                 if t.program.is_empty() {
                     "any"
                 } else {
@@ -95,6 +99,11 @@ pub fn condition(c: &Condition) -> String {
                     String::new()
                 } else {
                     format!(" ({})", t.class)
+                },
+                if t.title.is_empty() {
+                    String::new()
+                } else {
+                    format!(" titled {}", t.title)
                 }
             ) + match t.maximized {
                 Some(true) => ", maximised",

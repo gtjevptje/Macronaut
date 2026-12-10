@@ -148,7 +148,9 @@ impl Screen for WinScreen {
     }
 
     fn foreground_window_title(&mut self) -> Option<String> {
-        capture::foreground_window_title()
+        // A browser's bubble in front answers with the page it lies over:
+        // the window a read of the front looks at.
+        crate::process::foreground_reading_title()
     }
 
     fn active_window_region(&mut self, frame: &Frame) -> Option<PhysRegion> {
@@ -168,6 +170,18 @@ impl Screen for WinScreen {
 
     fn foreground_maximized(&mut self) -> Option<bool> {
         crate::process::foreground_maximized()
+    }
+
+    fn foreground_id(&mut self) -> Option<u64> {
+        crate::process::foreground_id()
+    }
+
+    fn window_titles(&mut self) -> Vec<String> {
+        crate::process::window_titles()
+    }
+
+    fn bring_to_front(&mut self, title: &str) {
+        crate::process::raise_titled(title);
     }
 }
 

@@ -36,6 +36,18 @@ pub fn primary_scale() -> f64 {
     PRIMARY_SCALE.get().copied().unwrap_or(1.0)
 }
 
+/// Says `text` in a silent tray notification, or in the window's toast
+/// when there is no tray (tests, screenshot runs, a tray Windows refused).
+pub fn say(app: &mut App, ctx: &Context, text: &str) {
+    #[cfg(windows)]
+    if app.outside.live.is_some() {
+        live::notify(app, ctx, text);
+        return;
+    }
+    let now = ctx.input(|i| i.time);
+    app.ui.toasts.push(text, now);
+}
+
 /// The outside world as the app holds it.
 #[derive(Default)]
 pub struct OutsideState {

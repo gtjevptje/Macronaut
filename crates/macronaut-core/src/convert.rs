@@ -322,6 +322,7 @@ impl D<'_> {
             store_var: self.s("store_var"),
             // 2.x had no such option.
             active_window: false,
+            window_title: String::new(),
         }
     }
     fn pixel(&self) -> PixelTarget {

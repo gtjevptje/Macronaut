@@ -5,7 +5,7 @@
 //! 2.3.7's, from the shell crate where it holds them. One shows at a time,
 //! and only when nothing else is open over the window.
 
-use super::{Moment, updates, welcome};
+use super::{Moment, updates, use_question, welcome};
 use crate::app::App;
 use crate::ui::icons;
 use crate::ui::kit::{Button, Skin, Tone};
@@ -39,6 +39,9 @@ enum Answer {
     Star,
     Report,
     RunShowcase,
+    WelcomeLater,
+    Use(usize),
+    UseSkip,
 }
 
 /// Height of `text` in `font` wrapped at `width`.
@@ -129,6 +132,19 @@ pub fn show(app: &mut App, ctx: &Context, sk: Skin, bounds: Rect) {
                 welcome_body(ui, sk)
             })
         }
+        Moment::UseQuestion => {
+            let size = use_size(ctx, sk);
+            question::modal(
+                ctx,
+                sk,
+                id,
+                bounds,
+                size,
+                use_question::TITLE,
+                escape,
+                |ui| use_body(ui, sk),
+            )
+        }
     };
     let answer = answer.flatten();
     if let Some(a) = answer {
@@ -136,6 +152,12 @@ pub fn show(app: &mut App, ctx: &Context, sk: Skin, bounds: Rect) {
     } else if out.close {
         // The cross, Escape or a click outside: Later, Close, No thanks;
         // the crash question closed this way stays unanswered.
+        if moment == Moment::Welcome {
+            welcome::later(app);
+        }
+        if moment == Moment::UseQuestion {
+            use_question::skip(app);
+        }
         app.startup.moments.retain(|m| *m != moment);
     }
 }
@@ -148,6 +170,7 @@ fn moment_key(m: &Moment) -> &'static str {
         Moment::CrashViewer { .. } => "viewer",
         Moment::Star => "star",
         Moment::Welcome => "welcome",
+        Moment::UseQuestion => "use-question",
         Moment::ShowcaseDone(..) => "showcase-done",
     }
 }
@@ -213,10 +236,10 @@ fn act(app: &mut App, ctx: &Context, moment: &Moment, a: Answer) {
             }
             close(app);
         }
-        Answer::RunShowcase => {
-            close(app);
-            welcome::run_showcase(app, ctx);
-        }
+        Answer::RunShowcase => welcome::run(app, ctx),
+        Answer::WelcomeLater => welcome::later(app),
+        Answer::Use(i) => use_question::answer(app, ctx, i),
+        Answer::UseSkip => use_question::skip(app),
     }
 }
 
@@ -538,7 +561,7 @@ fn welcome_body(ui: &mut Ui, sk: Skin) -> Option<Answer> {
             answer = Some(Answer::RunShowcase);
         }
         if Button::new(welcome::LATER_LABEL).show(ui, sk).clicked() {
-            answer = Some(Answer::Dismiss);
+            answer = Some(Answer::WelcomeLater);
         }
     });
     answer
@@ -578,6 +601,58 @@ fn star_body(ui: &mut Ui, sk: Skin) -> Option<Answer> {
         }
         if Button::new(star::LATER_LABEL).show(ui, sk).clicked() {
             answer = Some(Answer::Later);
+        }
+    });
+    answer
+}
+
+/// The answers sit two to a row.
+const USE_COLUMNS: usize = 2;
+
+fn use_size(ctx: &Context, sk: Skin) -> Vec2 {
+    let w = sk.n("startup_star_w");
+    let inner = w - 2.0 * sk.n("gap_l");
+    let h = text_h(
+        ctx,
+        use_question::QUESTION,
+        sk.font(sk.n("font_control")),
+        inner,
+    );
+    let rows = use_question::LABELS.len().div_ceil(USE_COLUMNS) as f32;
+    let grid = rows * sk.n("control_h") + (rows - 1.0) * sk.n("gap_s");
+    vec2(w, panel_h(sk, h + sk.n("gap_l") + grid + sk.n("gap_l")))
+}
+
+fn use_body(ui: &mut Ui, sk: Skin) -> Option<Answer> {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    question::message(ui, sk, use_question::QUESTION);
+    let mut answer = None;
+    ui.add_space(sk.n("gap_l"));
+    let gap = sk.n("gap_s");
+    let cell = (ui.available_width() - gap * (USE_COLUMNS as f32 - 1.0)) / USE_COLUMNS as f32;
+    for (r, row) in use_question::LABELS.chunks(USE_COLUMNS).enumerate() {
+        if r > 0 {
+            ui.add_space(gap);
+        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (c, label) in row.iter().enumerate() {
+                let i = r * USE_COLUMNS + c;
+                if Button::new(label)
+                    .tone(Tone::Ghost)
+                    .width(cell)
+                    .show(ui, sk)
+                    .clicked()
+                {
+                    answer = Some(Answer::Use(i));
+                }
+            }
+        });
+    }
+    ui.add_space(sk.n("gap_l"));
+    ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        if Button::new(use_question::SKIP_LABEL).show(ui, sk).clicked() {
+            answer = Some(Answer::UseSkip);
         }
     });
     answer

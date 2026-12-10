@@ -218,6 +218,12 @@ pub fn editor(ui: &mut Ui, ed: &mut Ed, cond: &mut Condition, waits: bool) {
                     true,
                 );
             });
+            if t.active_window {
+                row(ui, sk, "Window title", |ui| {
+                    let w = ui.available_width();
+                    kit::text_field(ui, sk, &mut t.window_title, w, "optional, e.g. owner/repo");
+                });
+            }
             row(ui, sk, "Search area", |ui| {
                 search_area(ui, ed, &mut t.region)
             });
@@ -258,6 +264,27 @@ pub fn editor(ui: &mut Ui, ed: &mut Ed, cond: &mut Condition, waits: bool) {
                     &mut t.class,
                     w,
                     "optional, e.g. #32770 (a dialog box)",
+                );
+            });
+            row(ui, sk, "Title", |ui| {
+                let w = ui.available_width();
+                kit::text_field(ui, sk, &mut t.title, w, "optional, e.g. owner/repo");
+            });
+            indented(ui, sk, |ui| {
+                kit::checkbox(
+                    ui,
+                    sk,
+                    &mut t.anywhere,
+                    "Any window, not only the one in front (title only)",
+                    true,
+                );
+                let can = t.anywhere && !t.title.trim().is_empty();
+                kit::checkbox(
+                    ui,
+                    sk,
+                    &mut t.bring_front,
+                    "Bring that window to the front",
+                    can,
                 );
             });
             row(ui, sk, "Size", |ui| {

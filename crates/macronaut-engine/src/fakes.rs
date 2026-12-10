@@ -103,6 +103,8 @@ struct InputState {
     /// Press Stop right after a matching call.
     stop_on: Option<(CallPred, Arc<AtomicBool>)>,
     default_send_as: SendAs,
+    /// Where the user holds the pointer, whatever the engine moved.
+    user_at: Option<(i32, i32)>,
 }
 
 /// Records every call with the fake clock's time.
@@ -123,6 +125,7 @@ impl FakeInput {
                 fail_on: None,
                 stop_on: None,
                 default_send_as: SendAs::Chars,
+                user_at: None,
             })),
         }
     }
@@ -141,6 +144,11 @@ impl FakeInput {
     /// Put the pointer somewhere; `None` makes the position unreadable.
     pub fn set_pos(&self, pos: Option<(i32, i32)>) {
         lock(&self.s).pos = pos;
+    }
+    /// The user takes the mouse: from now on the pointer reads as being
+    /// here, wherever the engine moves it (`None`: the user lets go).
+    pub fn set_user_moves_to(&self, at: Option<(i32, i32)>) {
+        lock(&self.s).user_at = at;
     }
     /// Where the pointer is.
     pub fn pos(&self) -> Option<(i32, i32)> {
@@ -191,7 +199,8 @@ impl Input for FakeInput {
         self.record(Call::Move(x, y))
     }
     fn position(&mut self) -> Option<(i32, i32)> {
-        lock(&self.s).pos
+        let s = lock(&self.s);
+        s.user_at.or(s.pos)
     }
     fn button_down(&mut self, b: Button) -> Result<(), InputError> {
         self.record(Call::Down(b))
@@ -244,6 +253,13 @@ struct ScreenState {
     grabs: usize,
     finds: Vec<(String, Option<PhysRegion>)>,
     text_finds: Vec<(String, Option<PhysRegion>)>,
+    titles: VecDeque<Option<String>>,
+    id: Option<u64>,
+    ids: VecDeque<Option<u64>>,
+    shows: VecDeque<bool>,
+    windows: Vec<String>,
+    raised: Vec<String>,
+    refuse_raise: bool,
 }
 
 /// Scripted answers: queued results first, then the default.
@@ -298,6 +314,13 @@ impl FakeScreen {
                 grabs: 0,
                 finds: Vec::new(),
                 text_finds: Vec::new(),
+                titles: VecDeque::new(),
+                id: None,
+                ids: VecDeque::new(),
+                shows: VecDeque::new(),
+                windows: Vec::new(),
+                raised: Vec::new(),
+                refuse_raise: false,
             })),
         }
     }
@@ -330,6 +353,35 @@ impl FakeScreen {
     /// The foreground window title.
     pub fn set_title(&self, t: Option<&str>) {
         lock(&self.s).title = t.map(str::to_string);
+    }
+    /// Queue the answer to the next title read (then `set_title`'s).
+    pub fn push_title(&self, t: Option<&str>) {
+        lock(&self.s).titles.push_back(t.map(str::to_string));
+    }
+    /// Which window is in front, by handle.
+    pub fn set_foreground_id(&self, id: Option<u64>) {
+        lock(&self.s).id = id;
+    }
+    /// Queue the answer to the next handle read (then `set_foreground_id`'s).
+    pub fn push_foreground_id(&self, id: Option<u64>) {
+        lock(&self.s).ids.push_back(id);
+    }
+    /// Queue the answer to the next "does this point show the window in
+    /// front" (then `set_covered`'s).
+    pub fn push_front_shows(&self, shows: bool) {
+        lock(&self.s).shows.push_back(shows);
+    }
+    /// The titles of every visible window.
+    pub fn set_windows(&self, titles: &[&str]) {
+        lock(&self.s).windows = titles.iter().map(|t| t.to_string()).collect();
+    }
+    /// The windows asked to come to the front, in order.
+    pub fn raised(&self) -> Vec<String> {
+        lock(&self.s).raised.clone()
+    }
+    /// Windows refuses to bring any window forward.
+    pub fn refuse_raise(&self) {
+        lock(&self.s).refuse_raise = true;
     }
     /// Where the window in front is, in frame pixels.
     pub fn set_active_window(&self, r: Option<PhysRegion>) {
@@ -408,13 +460,21 @@ impl Screen for FakeScreen {
         }
     }
     fn foreground_window_title(&mut self) -> Option<String> {
-        lock(&self.s).title.clone()
+        let mut s = lock(&self.s);
+        match s.titles.pop_front() {
+            Some(t) => t,
+            None => s.title.clone(),
+        }
     }
     fn active_window_region(&mut self, _frame: &Frame) -> Option<PhysRegion> {
         lock(&self.s).active
     }
     fn front_shows(&mut self, _frame: &Frame, _x: i32, _y: i32) -> bool {
-        !lock(&self.s).covered
+        let mut s = lock(&self.s);
+        match s.shows.pop_front() {
+            Some(b) => b,
+            None => !s.covered,
+        }
     }
     fn foreground_window(&mut self) -> Option<(String, String)> {
         lock(&self.s).window.clone()
@@ -422,5 +482,22 @@ impl Screen for FakeScreen {
     fn foreground_maximized(&mut self) -> Option<bool> {
         let s = lock(&self.s);
         s.window.as_ref().map(|_| s.maximized)
+    }
+    fn foreground_id(&mut self) -> Option<u64> {
+        let mut s = lock(&self.s);
+        match s.ids.pop_front() {
+            Some(id) => id,
+            None => s.id,
+        }
+    }
+    fn window_titles(&mut self) -> Vec<String> {
+        lock(&self.s).windows.clone()
+    }
+    fn bring_to_front(&mut self, title: &str) {
+        let mut s = lock(&self.s);
+        s.raised.push(title.to_string());
+        if !s.refuse_raise {
+            s.title = Some(title.to_string());
+        }
     }
 }

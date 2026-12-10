@@ -75,6 +75,25 @@ pub fn error_badge(n: &Node) -> String {
     parts.join("  ")
 }
 
+/// The wait badge: how long the step pauses before it acts, or nothing.
+/// A Click, AutoClick or Move keeps that pause in its own gap rather than
+/// the node delay (issue #1). The raw value the editor shows, not scaled
+/// by the run's speed.
+pub fn delay_badge(n: &Node) -> String {
+    let ms = match &n.kind {
+        Kind::Click(_) | Kind::AutoClick(_) | Kind::Move(_) => {
+            n.kind.common().map_or(0.0, |c| c.gap_ms)
+        }
+        k if k.delay_applies() => n.delay_ms,
+        _ => 0.0,
+    };
+    if ms > 0.0 {
+        summary::format_duration(ms)
+    } else {
+        String::new()
+    }
+}
+
 /// Whether a step is switched off.
 fn disabled(n: &Node) -> bool {
     n.kind.common().is_some_and(|c| !c.enabled)
@@ -263,8 +282,8 @@ impl Canvas {
             ),
             vec2(r.width() - 20.0, 16.0),
         );
-        if n.delay_ms > 0.0 && n.kind.delay_applies() {
-            let text = summary::format_duration(n.delay_ms);
+        let text = delay_badge(n);
+        if !text.is_empty() {
             let color = d.fixed("delay_badge");
             let g = self.text(
                 painter,

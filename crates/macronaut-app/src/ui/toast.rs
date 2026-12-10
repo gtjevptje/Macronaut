@@ -18,6 +18,12 @@ impl Toasts {
         self.current = Some((text.to_string(), now));
     }
 
+    /// The text of the toast being shown, if any (tests read it).
+    #[cfg(test)]
+    pub fn text(&self) -> Option<&str> {
+        self.current.as_ref().map(|(t, _)| t.as_str())
+    }
+
     /// The opacity of a toast `age` seconds old that lives `life` seconds
     /// and fades over `fade` at both ends; 0 once it is gone.
     pub fn opacity(age: f64, life: f64, fade: f64) -> f32 {

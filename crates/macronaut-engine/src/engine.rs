@@ -18,6 +18,7 @@ use macronaut_core::motion::{
     self, DRAG_SETTLE_MS, Jitter, MAX_SCROLL_NPS, TRAVEL_SNAP_PX, XorShift, drag_duration_ms,
     drag_path, travel_duration_ms, travel_path, travel_within,
 };
+use macronaut_core::script::title_names;
 use macronaut_core::script::{
     AutoClick, Button, Click, ClickType, Condition, DetectImage, DetectPixel, DetectText, Drag,
     ImageTarget, Key, KeyMode, KeyPositions, Kind, Modifier, Node, PixelTarget, Scroll, SendAs,
@@ -46,6 +47,9 @@ pub const GATE_POLL_S: f64 = 0.3;
 /// Between arriving on a detected target and clicking it, so a hover
 /// state the target shows on arrival has a frame to appear in.
 pub const DETECT_CLICK_SETTLE_S: f64 = 0.05;
+/// How far from where the glide left it the pointer may be at a guarded
+/// click (logical pixels): rounding, never a user's hand.
+pub const POINTER_SLACK_PX: i32 = 4;
 /// The most often an auto-click reports its count.
 pub const PROGRESS_EVERY_S: f64 = 0.2;
 /// The slowest the speed box goes.
@@ -134,6 +138,10 @@ pub struct Engine<I: Input, S: Screen, C: Clock> {
     speed: LiveSpeed,
     blacklist: HashSet<String>,
     stop: Arc<AtomicBool>,
+    /// The title of the window in front the last time a read bound to a
+    /// title found another window there; told in the log when the read
+    /// gives up.
+    wrong_front: Option<String>,
     /// Keys the run holds down, in press order: (name, node id).
     held: Vec<(String, String)>,
     /// The mouse button a drag or a hold click has down.
@@ -191,6 +199,7 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
             speed,
             blacklist,
             stop: Arc::new(AtomicBool::new(false)),
+            wrong_front: None,
             held: Vec::new(),
             held_btn: None,
             cur_node: String::new(),
@@ -543,24 +552,51 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
 
     /// Click a point given in frame pixels (what a Detect step found). Goes
     /// through `Input` like every other click, so the selected backend
-    /// (Interception for games) is the one that clicks.
+    /// (Interception for games) is the one that clicks. With `guard` (a
+    /// read of the window in front, and that window), the click goes out
+    /// only if, after the glide, the same window is still in front under
+    /// the same title, nothing lies over the point, and the pointer is
+    /// where the glide put it; otherwise there is no click and `Ok(false)`.
     fn click_found(
         &mut self,
         frame: &Frame,
         px: i32,
         py: i32,
         then: &ThenClick,
-    ) -> Result<(), String> {
+        guard: Option<(&TextTarget, Option<u64>)>,
+    ) -> Result<bool, String> {
         let (lx, ly) = frame.to_logical(px as f64, py as f64);
         let (tx, ty) = self.in_region(lx.round_ties_even() as i32, ly.round_ties_even() as i32);
         if !self.travel_to(tx, ty, None, None, None)? {
-            return Ok(());
+            return Ok(true);
         }
         self.sleep(DETECT_CLICK_SETTLE_S);
         if !self.is_running() {
-            return Ok(());
+            return Ok(true);
         }
-        self.click_n(then.button, then.clicks)
+        if let Some((target, read_in)) = guard {
+            let same_window = self.front_is(target) == Some(read_in);
+            let uncovered = same_window && self.screen.front_shows(frame, px, py);
+            let pointer_kept = self.input.position().is_none_or(|(x, y)| {
+                (x - tx).abs() <= POINTER_SLACK_PX && (y - ty).abs() <= POINTER_SLACK_PX
+            });
+            if !(same_window && uncovered && pointer_kept) {
+                let why = if !same_window {
+                    "another window took the front"
+                } else if !uncovered {
+                    "a window lies over the spot"
+                } else {
+                    "the pointer was moved"
+                };
+                self.warn(&format!(
+                    "{why} between reading \"{}\" and clicking it: no click",
+                    target.text
+                ));
+                return Ok(false);
+            }
+        }
+        self.click_n(then.button, then.clicks)?;
+        Ok(true)
     }
 
     // ── per kind ─────────────────────────────────────────────────────
@@ -828,11 +864,51 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
         }
     }
 
+    /// The window in front, when it is one `target` may read: its handle
+    /// (`Some(None)` when the handle cannot be read), or `None` when the
+    /// target names a title the window in front does not have.
+    fn front_is(&mut self, target: &TextTarget) -> Option<Option<u64>> {
+        let id = self.screen.foreground_id();
+        if !target.window_title.trim().is_empty() {
+            let title = self.screen.foreground_window_title();
+            if !title
+                .as_deref()
+                .is_some_and(|t| title_names(t, &target.window_title))
+            {
+                self.wrong_front = Some(title.unwrap_or_default());
+                return None;
+            }
+        }
+        Some(id)
+    }
+
+    /// A read bound to a title gave up: say which window was in front the
+    /// last time it was another one, so the run log shows why.
+    fn tell_wrong_front(&mut self, target: &TextTarget) {
+        if let Some(title) = self.wrong_front.take() {
+            let title = if title.is_empty() { "untitled" } else { &title };
+            let msg = format!(
+                "\"{}\" was not read: the window in front was \"{title}\", not one titled {}",
+                target.text, target.window_title
+            );
+            self.warn(&msg);
+        }
+    }
+
+    /// One read. With `active_window`, also the window it was read in: the
+    /// same window (and title, when the target names one) before and after
+    /// the read, or it does not count.
     fn look_text(
         &mut self,
         target: &TextTarget,
         text: &str,
-    ) -> Option<(Frame, crate::traits::FoundText)> {
+    ) -> Option<(Frame, crate::traits::FoundText, Option<u64>)> {
+        let before = if target.active_window {
+            // Not the named window: a miss, without reading at all.
+            Some(self.front_is(target)?)
+        } else {
+            None
+        };
         let frame = self.screen.grab().ok()?;
         let region = if target.active_window {
             // No window to look in is a miss, never the whole screen.
@@ -841,12 +917,18 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
             target.region.and_then(|r| frame.to_physical(r))
         };
         match self.screen.find_text(&frame, target, text, region) {
-            // Words of a window lying over the one in front are not that
-            // window's, and a click there would land in the wrong one.
-            Ok(Some(f)) if target.active_window && !self.screen.front_shows(&frame, f.cx, f.cy) => {
-                None
+            Ok(Some(f)) if target.active_window => {
+                // Words of a window lying over the one in front are not that
+                // window's, and a click there would land in the wrong one.
+                if !self.screen.front_shows(&frame, f.cx, f.cy) {
+                    return None;
+                }
+                // The window changed during the read: the words may be
+                // another window's.
+                let after = self.front_is(target)?;
+                (Some(after) == before).then_some((frame, f, after))
             }
-            Ok(Some(f)) => Some((frame, f)),
+            Ok(Some(f)) => Some((frame, f, None)),
             _ => None,
         }
     }
@@ -862,7 +944,13 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
         while self.is_running() {
             if let Some((frame, (cx, cy))) = self.look_image(&d.target) {
                 if d.then.click {
-                    self.click_found(&frame, cx + d.then.offset_x, cy + d.then.offset_y, &d.then)?;
+                    self.click_found(
+                        &frame,
+                        cx + d.then.offset_x,
+                        cy + d.then.offset_y,
+                        &d.then,
+                        None,
+                    )?;
                 }
                 return Ok(true);
             }
@@ -883,22 +971,27 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
             return Ok(false);
         }
         let deadline = self.deadline(d.target.timeout_s);
+        self.wrong_front = None;
         while self.is_running() {
-            if let Some((frame, found)) = self.look_text(&d.target, &text) {
+            if let Some((frame, found, read_in)) = self.look_text(&d.target, &text) {
+                self.wrong_front = None;
                 if !d.target.store_var.is_empty() {
                     vars.insert(d.target.store_var.clone(), Value::Text(found.text.clone()));
                 }
                 if d.then.click {
-                    self.click_found(
+                    let guard = d.target.active_window.then_some((&d.target, read_in));
+                    return self.click_found(
                         &frame,
                         found.cx + d.then.offset_x,
                         found.cy + d.then.offset_y,
                         &d.then,
-                    )?;
+                        guard,
+                    );
                 }
                 return Ok(true);
             }
             if deadline.is_some_and(|dl| self.clock.now() >= dl) {
+                self.tell_wrong_front(&d.target);
                 return Ok(false);
             }
             self.sleep(TEXT_POLL_S);
@@ -911,7 +1004,7 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
         while self.is_running() {
             if let Some(frame) = self.sense_pixel_frame(&d.target) {
                 if d.then.click {
-                    self.click_found(&frame, d.target.x, d.target.y, &d.then)?;
+                    self.click_found(&frame, d.target.x, d.target.y, &d.then, None)?;
                 }
                 return Ok(true);
             }
@@ -963,28 +1056,31 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
             return false;
         }
         let deadline = self.deadline(t.timeout_s);
+        self.wrong_front = None;
         loop {
-            if let Some((_, found)) = self.look_text(t, &text) {
+            if let Some((_, found, _)) = self.look_text(t, &text) {
                 if !t.store_var.is_empty() {
                     vars.insert(t.store_var.clone(), Value::Text(found.text));
                 }
+                self.wrong_front = None;
                 return true;
             }
             match deadline {
                 Some(dl) if self.is_running() && self.clock.now() < dl => self.sleep(TEXT_POLL_S),
-                _ => return false,
+                _ => {
+                    self.tell_wrong_front(t);
+                    return false;
+                }
             }
         }
     }
 
-    /// Whether the window in front answers `t`, looking until its time-out.
+    /// Whether the window in front answers `t` (with `anywhere`: whether
+    /// any visible window has its title), looking until its time-out.
     fn sense_window(&mut self, t: &WindowTarget) -> bool {
         let deadline = self.deadline(t.timeout_s);
         loop {
-            if let Some((program, class)) = self.screen.foreground_window()
-                && t.matches(&program, &class)
-                && (t.maximized.is_none() || t.size_matches(self.screen.foreground_maximized()))
-            {
+            if self.window_answers(t) {
                 return true;
             }
             match deadline {
@@ -992,6 +1088,41 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
                 _ => return false,
             }
         }
+    }
+
+    fn window_answers(&mut self, t: &WindowTarget) -> bool {
+        if t.anywhere && t.bring_front && !t.title.trim().is_empty() {
+            if t.title_matches(self.screen.foreground_window_title().as_deref()) {
+                return true;
+            }
+            let Some(w) = self
+                .screen
+                .window_titles()
+                .into_iter()
+                .find(|w| title_names(w, &t.title))
+            else {
+                return false;
+            };
+            self.screen.bring_to_front(&w);
+            return t.title_matches(self.screen.foreground_window_title().as_deref());
+        }
+        if t.anywhere {
+            // Only the title tells one window from another here; no title
+            // asked for, there is always some window.
+            return t.title.trim().is_empty()
+                || self
+                    .screen
+                    .window_titles()
+                    .iter()
+                    .any(|w| title_names(w, &t.title));
+        }
+        let Some((program, class)) = self.screen.foreground_window() else {
+            return false;
+        };
+        t.matches(&program, &class)
+            && (t.maximized.is_none() || t.size_matches(self.screen.foreground_maximized()))
+            && (t.title.trim().is_empty()
+                || t.title_matches(self.screen.foreground_window_title().as_deref()))
     }
 
     fn autoclick_image_gate(&mut self, a: &AutoClick) -> bool {

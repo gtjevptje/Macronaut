@@ -12,7 +12,7 @@ use macronaut_shell::platform::Sleeper;
 use macronaut_shell::updater::UpdateError;
 use macronaut_shell::updater::check::check;
 use macronaut_shell::updater::download::Downloader;
-use macronaut_shell::updater::http::{Http, get_retrying, read_limited};
+use macronaut_shell::updater::http::Http;
 use macronaut_shell::updater::manifest::UpdateInfo;
 use macronaut_shell::usage;
 use std::path::PathBuf;
@@ -143,12 +143,9 @@ pub fn run_job(
         Job::Usage { assets } => {
             let mut counted = Vec::new();
             for &name in assets {
-                // One plain GET each; any answer that is not 2xx, or no
-                // answer, leaves the day unmarked for the next launch.
-                let ok = get_retrying(http, sleeper, &usage::asset_url(name), &[], usage::TIMEOUT)
-                    .ok()
-                    .is_some_and(|r| read_limited(r.body, 256).is_ok());
-                if ok {
+                // One plain GET each; any answer that is not a final 2xx,
+                // or no answer, leaves it unmarked for the next launch.
+                if usage::send(http, sleeper, name) {
                     counted.push(name);
                 }
             }
@@ -256,14 +253,14 @@ mod tests {
     #[test]
     fn the_counter_marks_only_what_it_fetched() {
         let http = FakeHttp::new();
-        http.on(&usage::asset_url(usage::DAY_ASSET), FakeReply::ok("1"));
-        http.on(&usage::asset_url(usage::WEEK_ASSET), FakeReply::status(500));
+        http.on(&usage::count_url(usage::DAY_ASSET), FakeReply::ok("ok"));
+        http.on(&usage::count_url(usage::WEEK_ASSET), FakeReply::status(500));
         let job = Job::Usage {
             assets: vec![usage::DAY_ASSET, usage::WEEK_ASSET],
         };
         assert_eq!(run(&job, &http), [Msg::Counted(vec![usage::DAY_ASSET])]);
-        let url = usage::asset_url(usage::DAY_ASSET);
-        assert!(!url.contains('?'), "no query string: {url}");
+        let url = usage::count_url(usage::DAY_ASSET);
+        assert_eq!(url, format!("{}?e=day", usage::COUNTER_URL));
     }
 
     #[test]

@@ -296,6 +296,9 @@ pub enum FakeReply {
     },
     /// The request fails like this.
     Fail(HttpError),
+    /// The server answers 3xx to this URL; the client follows it, like the
+    /// real one does (ureq follows up to 10 redirects of a GET).
+    Redirect(String),
 }
 
 impl FakeReply {
@@ -311,6 +314,10 @@ impl FakeReply {
     /// An HTTP status error.
     pub fn status(code: u16) -> Self {
         FakeReply::Fail(HttpError::Status(code))
+    }
+    /// A redirect to `to`, followed by the client.
+    pub fn redirect(to: &str) -> Self {
+        FakeReply::Redirect(to.to_string())
     }
     /// A dropped connection, which is worth a retry.
     pub fn reset() -> Self {
@@ -414,7 +421,16 @@ impl Http for FakeHttp {
         _timeout: Duration,
     ) -> Result<Response, HttpError> {
         self.record("GET", url, headers, &[]);
-        match Self::next(&self.gets, url) {
+        let mut url = url.to_string();
+        let mut reply = Self::next(&self.gets, &url);
+        for _ in 0..10 {
+            let Some(FakeReply::Redirect(to)) = reply else {
+                break;
+            };
+            reply = Self::next(&self.gets, &to);
+            url = to;
+        }
+        match reply {
             Some(FakeReply::Body {
                 body,
                 content_length,
@@ -423,6 +439,8 @@ impl Http for FakeHttp {
                 body: Box::new(io::Cursor::new(body)),
             }),
             Some(FakeReply::Fail(e)) => Err(e),
+            // Still redirecting after ten hops: the client gives up.
+            Some(FakeReply::Redirect(_)) => Err(HttpError::Status(302)),
             None => Err(HttpError::Transport {
                 transient: false,
                 message: format!("no fake answer for {url}"),

@@ -6,6 +6,14 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-10
+
+Fixes from the first days of 2.5.
+
+## [2.5.1] - 2026-12-10
+
+Fixes from the first days of 2.5.
+
 ## [2.5.0] - 2026-12-06
 
 Rebuilt from the ground up in Rust: new look, new feel.

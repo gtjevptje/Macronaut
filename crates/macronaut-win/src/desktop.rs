@@ -34,7 +34,7 @@ pub use sys::client_animations;
 #[cfg(windows)]
 pub use sys::{
     balloon, interception_installed, layout_family, own_window_at, primary_scale, restore_place,
-    window_place,
+    window_minimised, window_place,
 };
 
 #[cfg(windows)]
@@ -49,7 +49,7 @@ mod sys {
         Shell_NotifyIconW,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GA_ROOT, GetAncestor, GetWindowPlacement, GetWindowThreadProcessId,
+        GA_ROOT, GetAncestor, GetWindowPlacement, GetWindowThreadProcessId, IsIconic,
         SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPlacement,
         SystemParametersInfoW, WINDOWPLACEMENT, WindowFromPoint,
     };
@@ -149,6 +149,13 @@ mod sys {
         let r = placement(hwnd)?.rcNormalPosition;
         let (w, h) = (r.right - r.left, r.bottom - r.top);
         (w > 0 && h > 0).then_some([r.left, r.top, w, h])
+    }
+
+    /// Whether the window `hwnd` is minimised now, as Windows sees it (a
+    /// stale or null handle reads as not minimised).
+    pub fn window_minimised(hwnd: isize) -> bool {
+        // SAFETY: IsIconic only reads; a stale handle returns false.
+        unsafe { IsIconic(HWND(hwnd as *mut _)) }.as_bool()
     }
 
     /// Puts the window `hwnd` back at `[x, y, w, h]` (from

@@ -85,7 +85,7 @@ impl Session {
             FakeReply::status(404),
         );
         for asset in [usage::DAY_ASSET, usage::WEEK_ASSET] {
-            http.on(&usage::asset_url(asset), FakeReply::ok("1"));
+            http.on(&usage::count_url(asset), FakeReply::ok("ok"));
         }
         let facts = Facts {
             exe: Some(root.0.join("Macronaut.exe")),
@@ -248,9 +248,21 @@ fn a_whole_session_runs_saves_and_quits_in_order_inside_its_folder() {
     s.app.startup.moments.clear();
     let urls: Vec<String> = s.http.calls().into_iter().map(|c| c.url).collect();
     let manifest = macronaut_shell::version::UPDATE_MANIFEST_URL.to_string();
-    assert_eq!(urls.first(), Some(&manifest), "{urls:?}");
-    assert!(urls.contains(&usage::asset_url(usage::DAY_ASSET)));
-    assert!(urls.contains(&usage::asset_url(usage::WEEK_ASSET)));
+    // The welcome at 1.5 s is counted once. Its fetch and the update check
+    // run on threads of their own, so their order is not fixed.
+    let welcome = usage::count_url(usage::WELCOME_SHOWN);
+    assert_eq!(
+        urls.iter().filter(|u| **u == manifest).count(),
+        1,
+        "{urls:?}"
+    );
+    assert_eq!(
+        urls.iter().filter(|u| **u == welcome).count(),
+        1,
+        "{urls:?}"
+    );
+    assert!(urls.contains(&usage::count_url(usage::DAY_ASSET)));
+    assert!(urls.contains(&usage::count_url(usage::WEEK_ASSET)));
     s.note("checked");
 
     // The way out, as the close button takes it.

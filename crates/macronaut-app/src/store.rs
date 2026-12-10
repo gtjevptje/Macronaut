@@ -181,6 +181,9 @@ pub fn load(app: &mut App, data: &DataDir) {
     let mut seeded = app.settings.starters_seeded;
     macronaut_core::starters::seed_once(&data.scripts_dir(), &mut seeded, &skipped_starters(app));
     app.settings.starters_seeded = seeded;
+    if macronaut_core::starters::refresh_star(&data.scripts_dir()) {
+        tracing::info!("the untouched 2.5.0 Star Macronaut was brought up to date");
+    }
 
     app.script = Script::blank();
     app.saved = app.script.clone();

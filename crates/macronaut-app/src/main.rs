@@ -20,6 +20,7 @@
 mod app;
 mod canvas;
 mod demo;
+mod history;
 mod outside;
 mod runner;
 #[cfg(test)]

@@ -1,0 +1,1228 @@
+{
+  "format": "macronaut-script",
+  "version": 3,
+  "nodes": [
+    {
+      "id": "n1",
+      "pos": [
+        -40.0,
+        -230.0
+      ],
+      "kind": "frame",
+      "text": "Star Macronaut\nA tour of what a script can do. It opens Macronaut's GitHub page, finds its way by reading the screen and stars the project once: never when it is starred already, never when you are signed out. Every step checks the screen first. Esc stops it at any time.",
+      "w": 2030.0,
+      "h": 130.0
+    },
+    {
+      "id": "n2",
+      "pos": [
+        -40.0,
+        -70.0
+      ],
+      "kind": "frame",
+      "text": "1 · Open the page\nWin+R; the address goes in only once the Run box is in front, and Enter only while it still is. The Run box is known by its program and kind, so any Windows language works.",
+      "w": 2030.0,
+      "h": 280.0
+    },
+    {
+      "id": "n3",
+      "pos": [
+        0.0,
+        0.0
+      ],
+      "name": "start",
+      "kind": "start"
+    },
+    {
+      "id": "n4",
+      "pos": [
+        250.0,
+        0.0
+      ],
+      "name": "open Run",
+      "kind": "key",
+      "keys": [
+        "win",
+        "r"
+      ],
+      "mode": "tap",
+      "repeat": 1
+    },
+    {
+      "id": "n5",
+      "pos": [
+        500.0,
+        0.0
+      ],
+      "name": "Run box in front?",
+      "kind": "if",
+      "condition": {
+        "type": "window",
+        "program": "explorer.exe",
+        "class": "#32770",
+        "timeout_s": 3.0
+      }
+    },
+    {
+      "id": "n6",
+      "pos": [
+        750.0,
+        -20.0
+      ],
+      "name": "type the address",
+      "kind": "type",
+      "text": "https://github.com/gtjevptje/Macronaut",
+      "send_as": "auto",
+      "speed_cps": 100.0
+    },
+    {
+      "id": "n7",
+      "pos": [
+        1000.0,
+        -20.0
+      ],
+      "name": "still in front?",
+      "kind": "if",
+      "condition": {
+        "type": "window",
+        "program": "explorer.exe",
+        "class": "#32770"
+      }
+    },
+    {
+      "id": "n8",
+      "pos": [
+        1250.0,
+        -20.0
+      ],
+      "name": "go",
+      "kind": "key",
+      "keys": [
+        "enter"
+      ],
+      "mode": "tap",
+      "repeat": 1
+    },
+    {
+      "id": "n9",
+      "pos": [
+        750.0,
+        110.0
+      ],
+      "name": "the Run box did not open",
+      "kind": "end"
+    },
+    {
+      "id": "n10",
+      "pos": [
+        1250.0,
+        110.0
+      ],
+      "name": "the Run box lost the front",
+      "kind": "end"
+    },
+    {
+      "id": "n11",
+      "pos": [
+        -40.0,
+        290.0
+      ],
+      "kind": "frame",
+      "text": "2 · Wait for GitHub by reading the screen\nLooks for the word Fork in the window in front twice a second, and counts the time in a variable.",
+      "w": 2030.0,
+      "h": 350.0
+    },
+    {
+      "id": "n12",
+      "pos": [
+        0.0,
+        360.0
+      ],
+      "name": "start the clock",
+      "kind": "set_var",
+      "var": "waited_s",
+      "op": "set",
+      "value": "0"
+    },
+    {
+      "id": "n13",
+      "pos": [
+        250.0,
+        360.0
+      ],
+      "name": "until GitHub shows",
+      "kind": "loop",
+      "mode": "until",
+      "count": 1,
+      "max_iters": 40,
+      "condition": {
+        "type": "text",
+        "text": "Fork",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n14",
+      "pos": [
+        500.0,
+        360.0
+      ],
+      "name": "half a second",
+      "kind": "wait",
+      "ms": 500.0
+    },
+    {
+      "id": "n15",
+      "pos": [
+        750.0,
+        360.0
+      ],
+      "name": "count it",
+      "kind": "set_var",
+      "var": "waited_s",
+      "op": "add",
+      "value": "0.5"
+    },
+    {
+      "id": "n16",
+      "pos": [
+        500.0,
+        490.0
+      ],
+      "name": "is GitHub there?",
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "waited_s",
+        "op": "<",
+        "value": "20"
+      }
+    },
+    {
+      "id": "n17",
+      "pos": [
+        750.0,
+        560.0
+      ],
+      "name": "GitHub did not open",
+      "kind": "end"
+    },
+    {
+      "id": "n18",
+      "pos": [
+        0.0,
+        490.0
+      ],
+      "name": "not resized yet",
+      "kind": "set_var",
+      "var": "resized",
+      "op": "set",
+      "value": "no"
+    },
+    {
+      "id": "n19",
+      "pos": [
+        250.0,
+        490.0
+      ],
+      "name": "no sign-in wait yet",
+      "kind": "set_var",
+      "var": "signin_s",
+      "op": "set",
+      "value": "-1"
+    },
+    {
+      "id": "n20",
+      "pos": [
+        -40.0,
+        700.0
+      ],
+      "kind": "frame",
+      "text": "3 · Star it\nNo scrolling: the buttons sit at the top of the page. Starred already: it thanks you at once. Otherwise it checks you are signed in: Watch or Unwatch next to Fork (signed out shows Notifications there, and it asks you to sign in). Then one click, on the exact word Star, and it checks that the star took. A narrow window hides the button words: when Watch, Unwatch and Notifications all miss, or the Star button shows without its word, it maximises the browser once and looks again (it is put back afterwards). Signed out, the click opens GitHub's sign-in page: it waits there up to 5 minutes, sends no key, and stars once you are back on the project page. Each ending is kept in a variable.",
+      "w": 2030.0,
+      "h": 700.0
+    },
+    {
+      "id": "n21",
+      "pos": [
+        250.0,
+        860.0
+      ],
+      "name": "signed in? (Watch)",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Watch",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n22",
+      "pos": [
+        250.0,
+        990.0
+      ],
+      "name": "signed in? (Unwatch)",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Unwatch",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n23",
+      "pos": [
+        250.0,
+        1100.0
+      ],
+      "name": "signed out? (Notifications)",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Notifications",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n24",
+      "pos": [
+        500.0,
+        1100.0
+      ],
+      "kind": "set_var",
+      "var": "ending",
+      "op": "set",
+      "value": "signed out"
+    },
+    {
+      "id": "n25",
+      "pos": [
+        0.0,
+        860.0
+      ],
+      "name": "already starred?",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Starred",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "timeout_s": 0.5,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n26",
+      "pos": [
+        250.0,
+        775.0
+      ],
+      "kind": "set_var",
+      "var": "ending",
+      "op": "set",
+      "value": "already"
+    },
+    {
+      "id": "n27",
+      "pos": [
+        500.0,
+        930.0
+      ],
+      "name": "click Star",
+      "kind": "detect_text",
+      "text": "Star",
+      "case_sensitive": true,
+      "min_score": 0.5,
+      "fuzzy": false,
+      "timeout_s": 3.0,
+      "active_window": true,
+      "click": true,
+      "button": "left",
+      "clicks": 1,
+      "gap_ms": 700.0
+    },
+    {
+      "id": "n28",
+      "pos": [
+        1000.0,
+        930.0
+      ],
+      "name": "did it take?",
+      "kind": "detect_text",
+      "text": "Starred",
+      "case_sensitive": true,
+      "min_score": 0.5,
+      "fuzzy": false,
+      "timeout_s": 6.0,
+      "active_window": true,
+      "button": "left",
+      "clicks": 1
+    },
+    {
+      "id": "n29",
+      "pos": [
+        1250.0,
+        930.0
+      ],
+      "kind": "set_var",
+      "var": "ending",
+      "op": "set",
+      "value": "starred"
+    },
+    {
+      "id": "n30",
+      "pos": [
+        750.0,
+        1040.0
+      ],
+      "kind": "set_var",
+      "var": "ending",
+      "op": "set",
+      "value": "no button"
+    },
+    {
+      "id": "n31",
+      "pos": [
+        1250.0,
+        1040.0
+      ],
+      "kind": "set_var",
+      "var": "ending",
+      "op": "set",
+      "value": "no star"
+    },
+    {
+      "id": "n32",
+      "pos": [
+        0.0,
+        1100.0
+      ],
+      "name": "made room for the words?",
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "resized",
+        "op": "==",
+        "value": "yes"
+      }
+    },
+    {
+      "id": "n33",
+      "pos": [
+        0.0,
+        1210.0
+      ],
+      "name": "not maximised? ",
+      "kind": "if",
+      "condition": {
+        "type": "window",
+        "program": "",
+        "maximized": false
+      }
+    },
+    {
+      "id": "n34",
+      "pos": [
+        750.0,
+        1320.0
+      ],
+      "name": "sign-in page?",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Sign in to GitHub",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n35",
+      "pos": [
+        1000.0,
+        1320.0
+      ],
+      "name": "sign-in form?",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Username or email address",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n36",
+      "pos": [
+        1250.0,
+        1320.0
+      ],
+      "name": "first sign-in page?",
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "signin_s",
+        "op": "==",
+        "value": "-1"
+      }
+    },
+    {
+      "id": "n37",
+      "pos": [
+        1500.0,
+        1320.0
+      ],
+      "name": "start the sign-in clock",
+      "kind": "set_var",
+      "var": "signin_s",
+      "op": "set",
+      "value": "0"
+    },
+    {
+      "id": "n38",
+      "pos": [
+        1750.0,
+        1320.0
+      ],
+      "name": "wait for your sign-in",
+      "kind": "loop",
+      "mode": "until",
+      "count": 1,
+      "max_iters": 300,
+      "condition": {
+        "type": "text",
+        "text": "Fork",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n39",
+      "pos": [
+        1750.0,
+        1210.0
+      ],
+      "name": "a second",
+      "kind": "wait",
+      "ms": 1000.0
+    },
+    {
+      "id": "n40",
+      "pos": [
+        1750.0,
+        1100.0
+      ],
+      "name": "count the second",
+      "kind": "set_var",
+      "var": "signin_s",
+      "op": "add",
+      "value": "1"
+    },
+    {
+      "id": "n41",
+      "pos": [
+        1750.0,
+        990.0
+      ],
+      "name": "back on the page?",
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "signin_s",
+        "op": "<",
+        "value": "300"
+      }
+    },
+    {
+      "id": "n42",
+      "pos": [
+        1750.0,
+        860.0
+      ],
+      "name": "let the page load",
+      "kind": "wait",
+      "ms": 1500.0
+    },
+    {
+      "id": "n43",
+      "pos": [
+        500.0,
+        1210.0
+      ],
+      "name": "made room already?",
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "resized",
+        "op": "==",
+        "value": "yes"
+      }
+    },
+    {
+      "id": "n44",
+      "pos": [
+        750.0,
+        1210.0
+      ],
+      "name": "GitHub in front?",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Fork",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n45",
+      "pos": [
+        1000.0,
+        1210.0
+      ],
+      "name": "not maximised?",
+      "kind": "if",
+      "condition": {
+        "type": "window",
+        "program": "",
+        "maximized": false
+      }
+    },
+    {
+      "id": "n46",
+      "pos": [
+        1250.0,
+        1210.0
+      ],
+      "name": "make room",
+      "kind": "key",
+      "keys": [
+        "win",
+        "up"
+      ],
+      "mode": "tap",
+      "repeat": 1
+    },
+    {
+      "id": "n47",
+      "pos": [
+        1500.0,
+        1210.0
+      ],
+      "kind": "set_var",
+      "var": "resized",
+      "op": "set",
+      "value": "yes"
+    },
+    {
+      "id": "n48",
+      "pos": [
+        1500.0,
+        1100.0
+      ],
+      "name": "let it redraw",
+      "kind": "wait",
+      "ms": 1000.0
+    },
+    {
+      "id": "n49",
+      "pos": [
+        -40.0,
+        1430.0
+      ],
+      "kind": "frame",
+      "text": "4 · Leave no trace\nPuts the browser window back if it made room, then closes the GitHub tab it opened (Ctrl+W), each only while GitHub is the window in front, so everything is as it was. Then it ends with what happened.",
+      "w": 2030.0,
+      "h": 420.0
+    },
+    {
+      "id": "n50",
+      "pos": [
+        750.0,
+        1500.0
+      ],
+      "name": "GitHub still in front?",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Fork",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "timeout_s": 2.0,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n51",
+      "pos": [
+        1000.0,
+        1470.0
+      ],
+      "name": "close the tab",
+      "kind": "key",
+      "keys": [
+        "ctrl",
+        "w"
+      ],
+      "mode": "tap",
+      "repeat": 1
+    },
+    {
+      "id": "n52",
+      "pos": [
+        0.0,
+        1500.0
+      ],
+      "name": "did it make room?",
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "resized",
+        "op": "==",
+        "value": "yes"
+      }
+    },
+    {
+      "id": "n53",
+      "pos": [
+        250.0,
+        1500.0
+      ],
+      "name": "GitHub in front?",
+      "kind": "if",
+      "condition": {
+        "type": "text",
+        "text": "Fork",
+        "case_sensitive": true,
+        "min_score": 0.5,
+        "fuzzy": false,
+        "timeout_s": 2.0,
+        "active_window": true
+      }
+    },
+    {
+      "id": "n54",
+      "pos": [
+        500.0,
+        1470.0
+      ],
+      "name": "put the window back",
+      "kind": "key",
+      "keys": [
+        "win",
+        "down"
+      ],
+      "mode": "tap",
+      "repeat": 1
+    },
+    {
+      "id": "n55",
+      "pos": [
+        500.0,
+        1620.0
+      ],
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "ending",
+        "op": "==",
+        "value": "starred"
+      }
+    },
+    {
+      "id": "n56",
+      "pos": [
+        500.0,
+        1740.0
+      ],
+      "name": "thanks for becoming a stargazer",
+      "kind": "end"
+    },
+    {
+      "id": "n57",
+      "pos": [
+        750.0,
+        1620.0
+      ],
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "ending",
+        "op": "==",
+        "value": "already"
+      }
+    },
+    {
+      "id": "n58",
+      "pos": [
+        750.0,
+        1740.0
+      ],
+      "name": "thanks for becoming a stargazer",
+      "kind": "end"
+    },
+    {
+      "id": "n59",
+      "pos": [
+        1000.0,
+        1620.0
+      ],
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "ending",
+        "op": "==",
+        "value": "signed out"
+      }
+    },
+    {
+      "id": "n60",
+      "pos": [
+        1000.0,
+        1740.0
+      ],
+      "name": "you are not signed in to GitHub: sign in, then run me again",
+      "kind": "end"
+    },
+    {
+      "id": "n61",
+      "pos": [
+        1250.0,
+        1620.0
+      ],
+      "kind": "if",
+      "condition": {
+        "type": "var",
+        "name": "ending",
+        "op": "==",
+        "value": "no button"
+      }
+    },
+    {
+      "id": "n62",
+      "pos": [
+        1250.0,
+        1740.0
+      ],
+      "name": "no Star button in sight",
+      "kind": "end"
+    },
+    {
+      "id": "n63",
+      "pos": [
+        1500.0,
+        1620.0
+      ],
+      "name": "the star did not show",
+      "kind": "end"
+    }
+  ],
+  "wires": [
+    {
+      "from": "n3",
+      "port": "out",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "port": "out",
+      "to": "n5"
+    },
+    {
+      "from": "n5",
+      "port": "true",
+      "to": "n6"
+    },
+    {
+      "from": "n5",
+      "port": "false",
+      "to": "n9"
+    },
+    {
+      "from": "n6",
+      "port": "out",
+      "to": "n7"
+    },
+    {
+      "from": "n7",
+      "port": "true",
+      "to": "n8"
+    },
+    {
+      "from": "n7",
+      "port": "false",
+      "to": "n10"
+    },
+    {
+      "from": "n8",
+      "port": "out",
+      "to": "n12"
+    },
+    {
+      "from": "n12",
+      "port": "out",
+      "to": "n18"
+    },
+    {
+      "from": "n18",
+      "port": "out",
+      "to": "n19"
+    },
+    {
+      "from": "n19",
+      "port": "out",
+      "to": "n13"
+    },
+    {
+      "from": "n13",
+      "port": "body",
+      "to": "n14"
+    },
+    {
+      "from": "n14",
+      "port": "out",
+      "to": "n15"
+    },
+    {
+      "from": "n15",
+      "port": "out",
+      "to": "n13"
+    },
+    {
+      "from": "n13",
+      "port": "done",
+      "to": "n16"
+    },
+    {
+      "from": "n16",
+      "port": "false",
+      "to": "n17"
+    },
+    {
+      "from": "n16",
+      "port": "true",
+      "to": "n25"
+    },
+    {
+      "from": "n25",
+      "port": "true",
+      "to": "n26"
+    },
+    {
+      "from": "n25",
+      "port": "false",
+      "to": "n21"
+    },
+    {
+      "from": "n21",
+      "port": "true",
+      "to": "n27"
+    },
+    {
+      "from": "n21",
+      "port": "false",
+      "to": "n22"
+    },
+    {
+      "from": "n22",
+      "port": "true",
+      "to": "n27"
+    },
+    {
+      "from": "n22",
+      "port": "false",
+      "to": "n23"
+    },
+    {
+      "from": "n23",
+      "port": "true",
+      "to": "n27"
+    },
+    {
+      "from": "n23",
+      "port": "false",
+      "to": "n32"
+    },
+    {
+      "from": "n32",
+      "port": "true",
+      "to": "n27"
+    },
+    {
+      "from": "n32",
+      "port": "false",
+      "to": "n33"
+    },
+    {
+      "from": "n33",
+      "port": "false",
+      "to": "n27"
+    },
+    {
+      "from": "n27",
+      "port": "out",
+      "to": "n28"
+    },
+    {
+      "from": "n28",
+      "port": "out",
+      "to": "n29"
+    },
+    {
+      "from": "n28",
+      "port": "error",
+      "to": "n34"
+    },
+    {
+      "from": "n34",
+      "port": "true",
+      "to": "n36"
+    },
+    {
+      "from": "n34",
+      "port": "false",
+      "to": "n35"
+    },
+    {
+      "from": "n35",
+      "port": "true",
+      "to": "n36"
+    },
+    {
+      "from": "n35",
+      "port": "false",
+      "to": "n31"
+    },
+    {
+      "from": "n36",
+      "port": "true",
+      "to": "n37"
+    },
+    {
+      "from": "n36",
+      "port": "false",
+      "to": "n24"
+    },
+    {
+      "from": "n37",
+      "port": "out",
+      "to": "n38"
+    },
+    {
+      "from": "n38",
+      "port": "body",
+      "to": "n39"
+    },
+    {
+      "from": "n39",
+      "port": "out",
+      "to": "n40"
+    },
+    {
+      "from": "n40",
+      "port": "out",
+      "to": "n38"
+    },
+    {
+      "from": "n38",
+      "port": "done",
+      "to": "n41"
+    },
+    {
+      "from": "n41",
+      "port": "true",
+      "to": "n42"
+    },
+    {
+      "from": "n41",
+      "port": "false",
+      "to": "n24"
+    },
+    {
+      "from": "n42",
+      "port": "out",
+      "to": "n25"
+    },
+    {
+      "from": "n27",
+      "port": "error",
+      "to": "n43"
+    },
+    {
+      "from": "n43",
+      "port": "true",
+      "to": "n30"
+    },
+    {
+      "from": "n43",
+      "port": "false",
+      "to": "n44"
+    },
+    {
+      "from": "n44",
+      "port": "true",
+      "to": "n45"
+    },
+    {
+      "from": "n44",
+      "port": "false",
+      "to": "n30"
+    },
+    {
+      "from": "n45",
+      "port": "true",
+      "to": "n46"
+    },
+    {
+      "from": "n45",
+      "port": "false",
+      "to": "n30"
+    },
+    {
+      "from": "n33",
+      "port": "true",
+      "to": "n46"
+    },
+    {
+      "from": "n46",
+      "port": "out",
+      "to": "n47"
+    },
+    {
+      "from": "n47",
+      "port": "out",
+      "to": "n48"
+    },
+    {
+      "from": "n48",
+      "port": "out",
+      "to": "n25"
+    },
+    {
+      "from": "n24",
+      "port": "out",
+      "to": "n52"
+    },
+    {
+      "from": "n26",
+      "port": "out",
+      "to": "n52"
+    },
+    {
+      "from": "n29",
+      "port": "out",
+      "to": "n52"
+    },
+    {
+      "from": "n30",
+      "port": "out",
+      "to": "n52"
+    },
+    {
+      "from": "n31",
+      "port": "out",
+      "to": "n52"
+    },
+    {
+      "from": "n52",
+      "port": "true",
+      "to": "n53"
+    },
+    {
+      "from": "n52",
+      "port": "false",
+      "to": "n50"
+    },
+    {
+      "from": "n53",
+      "port": "true",
+      "to": "n54"
+    },
+    {
+      "from": "n53",
+      "port": "false",
+      "to": "n50"
+    },
+    {
+      "from": "n54",
+      "port": "out",
+      "to": "n50"
+    },
+    {
+      "from": "n50",
+      "port": "true",
+      "to": "n51"
+    },
+    {
+      "from": "n55",
+      "port": "true",
+      "to": "n56"
+    },
+    {
+      "from": "n51",
+      "port": "out",
+      "to": "n55"
+    },
+    {
+      "from": "n50",
+      "port": "false",
+      "to": "n55"
+    },
+    {
+      "from": "n57",
+      "port": "true",
+      "to": "n58"
+    },
+    {
+      "from": "n55",
+      "port": "false",
+      "to": "n57"
+    },
+    {
+      "from": "n59",
+      "port": "true",
+      "to": "n60"
+    },
+    {
+      "from": "n57",
+      "port": "false",
+      "to": "n59"
+    },
+    {
+      "from": "n61",
+      "port": "true",
+      "to": "n62"
+    },
+    {
+      "from": "n59",
+      "port": "false",
+      "to": "n61"
+    },
+    {
+      "from": "n61",
+      "port": "false",
+      "to": "n63"
+    }
+  ]
+}

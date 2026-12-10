@@ -3,7 +3,7 @@
 Every copy is built for one distributor. The tag is set at build time:
 
 ```powershell
-$env:MACRONAUT_DISTRIBUTOR = "softpedia"; cargo build --release
+cd crates; $env:MACRONAUT_DISTRIBUTOR = "softpedia"; cargo build --release
 ```
 
 | Tag | Copy | Star prompts and Star Macronaut |

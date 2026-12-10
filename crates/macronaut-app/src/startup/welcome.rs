@@ -3,11 +3,12 @@
 //! the window offers to run the Star Macronaut showcase, so the first thing
 //! a new user sees Macronaut do is read the screen and act on it.
 
-use super::{Moment, save_settings};
+use super::{Moment, Startup, count_once, save_settings};
 use crate::app::App;
 use crate::ui::overlay::Overlay;
 use macronaut_core::exec::Status;
-use macronaut_core::starters::{self, STAR_MACRONAUT};
+use macronaut_core::starters::{self, SIGN_IN_BACK, SIGN_IN_NOTE, SIGN_IN_WAIT, STAR_MACRONAUT};
+use macronaut_shell::usage;
 
 /// The panel title.
 pub const TITLE: &str = "Welcome to Macronaut";
@@ -21,7 +22,6 @@ Esc stops it at any time.";
 pub const RUN_LABEL: &str = "Run Star Macronaut";
 /// The button that closes the panel.
 pub const LATER_LABEL: &str = "Not now";
-
 /// Puts the welcome up when it was never shown and nothing else is on the
 /// screen, marking it shown first. Returns whether it is this launch's
 /// moment, shown or merely due: the star question waits for a launch
@@ -44,7 +44,40 @@ pub fn offer(app: &mut App, ctx: &egui::Context) -> bool {
     app.settings.welcome_shown = true;
     save_settings(app);
     app.startup.moments.push(Moment::Welcome);
+    count_once(app, usage::WELCOME_SHOWN);
     true
+}
+
+/// Run Star Macronaut, from the welcome: counted, then run.
+pub fn run(app: &mut App, ctx: &egui::Context) {
+    app.startup.moments.retain(|m| *m != Moment::Welcome);
+    count_once(app, usage::WELCOME_RUN);
+    run_showcase(app, ctx);
+}
+
+/// Not now, or the welcome closed: counted, and the welcome goes.
+pub fn later(app: &mut App) {
+    app.startup.moments.retain(|m| *m != Moment::Welcome);
+    count_once(app, usage::WELCOME_LATER);
+}
+
+/// A step of the run began: the showcase's wait on GitHub's sign-in page
+/// makes the sign-in note due, once per run.
+pub fn on_step(st: &mut Startup, name: &str) {
+    if !st.showcase {
+        return;
+    }
+    if name == SIGN_IN_WAIT && !st.sign_in_asked {
+        st.sign_in_asked = true;
+        st.sign_in_note = true;
+    } else if name == SIGN_IN_BACK {
+        st.sign_in_note = false;
+    }
+}
+
+/// The sign-in note, when it is due; taken once.
+pub fn take_note(st: &mut Startup) -> Option<&'static str> {
+    std::mem::take(&mut st.sign_in_note).then_some(SIGN_IN_NOTE)
 }
 
 /// Opens the showcase and runs it with the window out of the way, so the
@@ -82,10 +115,44 @@ pub fn run_showcase(app: &mut App, ctx: &egui::Context) {
         app.path = None;
         app.dirty = false;
     }
-    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+    app.startup.hide_next = true;
+    ctx.request_repaint();
     app.startup.showcase = true;
     app.startup.showcase_result = None;
+    app.startup.sign_in_asked = false;
+    app.startup.sign_in_note = false;
+    // The run starts here, in the click's own pass, while the window still
+    // runs: a minimised window runs nothing, so a start left for later
+    // waited until someone brought Macronaut back (maintainer, 9-10 Dec). Its
+    // thread waits for the minimise to land before the first key: Windows
+    // minimises with SW_MINIMIZE, which hands the front to the next
+    // window, so a minimise landing after Win+R took the front from the
+    // Run box (Sentry 166509693).
+    let hwnd = app.hwnd;
+    app.run.launch_ready = Some(crate::runner::Ready::new(move || {
+        hwnd.is_none_or(macronaut_win::desktop::window_minimised)
+    }));
+    // And it brings the window back from the run's thread when it ends,
+    // for the same reason: left to the window, it stayed minimised (maintainer,
+    // 10 Dec). Once restored, the window runs again and says how it went.
+    app.run.launch_at_end =
+        hwnd.map(|h| crate::runner::Hook::new(move || macronaut_win::process::raise_window(h)));
     app.run.start_script();
+    crate::runner::pump(app, ctx);
+}
+
+/// Minimises the window for the showcase, a frame after the click: that
+/// frame still drew the welcome, and Windows shows a window's last frame
+/// when it comes back until it draws a new one, so the welcome flashed
+/// on the way back (maintainer, 10 Dec). Run at the start of a frame: the
+/// minimise lands after this frame, drawn without the welcome.
+pub fn hide_for_showcase(app: &mut App, ctx: &egui::Context) {
+    if std::mem::take(&mut app.startup.hide_next) {
+        ctx.send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Minimized(true),
+        );
+    }
 }
 
 /// The title of the panel when the showcase went as it should.
@@ -101,12 +168,52 @@ const NOT_SENT: &str = "Crash reports are off, so nothing was sent.";
 const AGAIN: &str = "You can run it again from the library any time.";
 
 /// The endings that are the showcase working as meant: starred (now or
-/// before, the same thanks), or signed out of GitHub (which only the user
-/// can fix). The first is the starred one.
+/// before, the same thanks), or signed out of GitHub, which only the user
+/// can fix. The first is the starred one.
 pub const GOOD_ENDINGS: [&str; 2] = [
     "thanks for becoming a stargazer",
     "you are not signed in to GitHub: sign in, then run me again",
 ];
+
+/// The showcase's other endings, by End node, with their counter asset.
+/// Every End of Star Macronaut is here or in [`GOOD_ENDINGS`] (a test
+/// reads the script).
+pub const ENDINGS: [(&str, &str); 8] = [
+    ("no Star button in sight", usage::SHOWCASE_NO_BUTTON),
+    ("the star did not show", usage::SHOWCASE_NO_STAR),
+    ("the Run box did not open", usage::SHOWCASE_NO_RUN_BOX),
+    ("the Run box lost the front", usage::SHOWCASE_RUN_BOX_LOST),
+    ("GitHub did not open", usage::SHOWCASE_NO_GITHUB),
+    (
+        "GitHub opened behind another window",
+        usage::SHOWCASE_BEHIND,
+    ),
+    ("the GitHub page did not load", usage::SHOWCASE_NO_PAGE),
+    ("the GitHub page lost the front", usage::SHOWCASE_LOST_FRONT),
+];
+
+/// The counter asset of a showcase run that ended with `status` at the
+/// End named `end`, its `ending` variable holding `ending`. Every way it
+/// can end has its own: Esc, a failed step, each End; `ending` tells a
+/// star given now from one given before.
+pub fn ending_event(
+    status: Status,
+    end: Option<&str>,
+    ending: Option<&str>,
+) -> Option<&'static str> {
+    let end = end.map(str::trim).unwrap_or("");
+    Some(match status {
+        Status::Stopped => usage::SHOWCASE_STOPPED,
+        Status::Error => usage::SHOWCASE_ERROR,
+        _ if end == GOOD_ENDINGS[0] && ending == Some("already") => usage::SHOWCASE_ALREADY,
+        _ if end == GOOD_ENDINGS[0] => usage::SHOWCASE_STARRED,
+        _ if end == GOOD_ENDINGS[1] => usage::SHOWCASE_SIGNED_OUT,
+        _ => ENDINGS
+            .iter()
+            .find(|(e, _)| *e == end)
+            .map_or(usage::SHOWCASE_OOPS, |(_, a)| *a),
+    })
+}
 
 /// How a showcase run ended.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +226,8 @@ pub struct Outcome {
     pub report: Option<(String, String)>,
     /// GitHub showed the star: starred now, or starred already.
     pub starred: bool,
+    /// The counter asset of this ending; none for Esc.
+    pub event: Option<&'static str>,
 }
 
 /// `s` with a capital first letter, as written otherwise.
@@ -143,19 +252,22 @@ fn sentence(s: &str) -> String {
 /// How the showcase ended: one of its good endings in a sentence; Esc
 /// plainly; anything else is "Oops", with the log to send.
 pub fn outcome(status: Status, end: Option<&str>, failure: Option<&str>, log: &str) -> Outcome {
+    let event = ending_event(status, end, None);
     let done = |text: String| Outcome {
         title: DONE_TITLE.into(),
         text,
         report: None,
         starred: false,
+        event,
     };
     let reason = match (status, end) {
         (Status::Stopped, _) => {
             return done("Stopped. Run Star Macronaut again from the library any time.".into());
         }
         (Status::Done, Some(name)) if GOOD_ENDINGS.contains(&name.trim()) => {
+            let starred = name.trim() == GOOD_ENDINGS[0];
             return Outcome {
-                starred: name.trim() == GOOD_ENDINGS[0],
+                starred,
                 ..done(capital(name))
             };
         }
@@ -173,6 +285,7 @@ pub fn outcome(status: Status, end: Option<&str>, failure: Option<&str>, log: &s
         ),
         report: Some((reason, log.to_string())),
         starred: false,
+        event,
     }
 }
 
@@ -183,6 +296,12 @@ pub fn after_showcase(app: &mut App, ctx: &egui::Context) {
         return;
     };
     app.startup.showcase = false;
+    app.startup.sign_in_note = false;
+    // The guide after it: zoom in, then Clear to start your own.
+    crate::ui::clear_hint::arm(app);
+    if let Some(e) = out.event {
+        count_once(app, e);
+    }
     if out.starred && !app.settings.github_starred {
         app.settings.github_starred = true;
         save_settings(app);

@@ -822,6 +822,11 @@ pub struct TextTarget {
     /// the same words on another monitor or window never count.
     #[serde(default, skip_serializing_if = "is_false")]
     pub active_window: bool,
+    /// With `active_window`: read only while the window in front's title
+    /// names this (see [`title_names`]), so an old page of the same site
+    /// in another window never counts, and a click goes only into it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub window_title: String,
 }
 impl Default for TextTarget {
     fn default() -> Self {
@@ -834,6 +839,7 @@ impl Default for TextTarget {
             timeout_s: 0.0,
             store_var: String::new(),
             active_window: false,
+            window_title: String::new(),
         }
     }
 }
@@ -891,6 +897,49 @@ pub struct WindowTarget {
     /// Whether the window must be maximised (`Some(true)`), must not be
     /// (`Some(false)`), or either (`None`).
     pub maximized: Option<bool>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    /// A name the window's title must hold as a whole name (see
+    /// [`title_names`]), such as `owner/repo` for a GitHub page. Empty: any
+    /// title.
+    pub title: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    /// Look at every visible window, not only the one in front. Then only
+    /// the title counts: program, class and size are not looked at.
+    pub anywhere: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    /// With `anywhere` and a title: bring the window it names to the front
+    /// (restored when minimised), and answer yes only once it is in front.
+    pub bring_front: bool,
+}
+
+/// Whether `title` holds `name` as a whole name, case ignored: the
+/// characters next to it are not letters, digits, `-`, `_` or `.`. So
+/// `owner/repo` is named by "GitHub - owner/repo: ..." and by a browser's
+/// "github.com/owner/repo", never by "owner/repo-rs". An empty name names
+/// nothing.
+pub fn title_names(title: &str, name: &str) -> bool {
+    let name = name.trim().to_lowercase();
+    if name.is_empty() {
+        return false;
+    }
+    let hay = title.to_lowercase();
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.');
+    let mut from = 0;
+    while let Some(at) = hay.get(from..).and_then(|h| h.find(&name)) {
+        let start = from + at;
+        let end = start + name.len();
+        let before = hay.get(..start).and_then(|h| h.chars().next_back());
+        let after = hay.get(end..).and_then(|h| h.chars().next());
+        if !before.is_some_and(part) && !after.is_some_and(part) {
+            return true;
+        }
+        from = start
+            + hay
+                .get(start..)
+                .and_then(|h| h.chars().next())
+                .map_or(1, char::len_utf8);
+    }
+    false
 }
 
 impl WindowTarget {
@@ -901,6 +950,12 @@ impl WindowTarget {
             None => true,
             Some(want) => maximized == Some(want),
         }
+    }
+
+    /// Whether a window titled `title` (`None`: unreadable) answers the
+    /// title this target asks for. No title asked: any window does.
+    pub fn title_matches(&self, title: Option<&str>) -> bool {
+        self.title.trim().is_empty() || title.is_some_and(|t| title_names(t, &self.title))
     }
 
     /// Whether a window of `program` and `class` answers this target.
@@ -1638,5 +1693,55 @@ mod tests {
         s.nodes.push(Node::new("n2", Kind::Start, 0.0, 0.0));
         s.tidy();
         assert_eq!(s.nodes[1].name, "");
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_names_a_page_only_as_a_whole_name() {
+        let want = "gtjevptje/Macronaut";
+        for yes in [
+            "GitHub - gtjevptje/Macronaut: Free auto clicker - Google Chrome",
+            "GitHub - gtjevptje/Macronaut - Personal - Microsoft Edge",
+            "github.com/gtjevptje/macronaut — Mozilla Firefox",
+            "gtjevptje/Macronaut",
+        ] {
+            assert!(title_names(yes, want), "{yes}");
+        }
+        for no in [
+            "GitHub - gtjevptje/Macronaut-fork: private - Google Chrome",
+            "GitHub - gtjevptje/Macronaut.old",
+            "GitHub - xgtjevptje/Macronaut",
+            "Macronaut · Star Macronaut",
+            "",
+        ] {
+            assert!(!title_names(no, want), "{no}");
+        }
+        assert!(!title_names("anything", ""), "an empty name names nothing");
+    }
+
+    #[test]
+    fn a_window_target_asks_for_a_title_only_when_given_one() {
+        let any = WindowTarget::default();
+        assert!(any.title_matches(Some("Notepad")));
+        assert!(any.title_matches(None));
+        let page = WindowTarget {
+            title: "gtjevptje/Macronaut".into(),
+            ..WindowTarget::default()
+        };
+        assert!(page.title_matches(Some("GitHub - gtjevptje/Macronaut: x")));
+        assert!(!page.title_matches(Some("GitHub - gtjevptje/Macronaut-fork")));
+        assert!(!page.title_matches(None), "no title never answers a title");
+    }
+
+    #[test]
+    fn the_new_fields_stay_out_of_files_that_do_not_use_them() {
+        let j = serde_json::to_string(&WindowTarget::default()).unwrap();
+        assert!(!j.contains("title") && !j.contains("anywhere"), "{j}");
+        let j = serde_json::to_string(&TextTarget::default()).unwrap();
+        assert!(!j.contains("window_title"), "{j}");
     }
 }

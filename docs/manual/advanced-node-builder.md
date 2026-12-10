@@ -25,6 +25,7 @@ Canvas controls:
 - **Ctrl+drag** selects a region.
 - **Delete** removes the selection. Drag a node to the bin that appears to delete it.
 - **Ctrl+C**, **Ctrl+X**, **Ctrl+V**, **Ctrl+D** (duplicate), **Ctrl+A**.
+- **Ctrl+Z** undoes the last change to the script, **Ctrl+Y** (or **Ctrl+Shift+Z**) redoes it; a whole drag is one step. **Ctrl+S** saves the script.
 - Right-click empty space for **Add node**, **Comment box**, **Paste**, **Fit to view**.
 - Double-click a wire to add a bend (a *reroute point*) so long return wires stay readable. Right-click a wire for **Delete connection**.
 

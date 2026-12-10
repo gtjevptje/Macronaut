@@ -439,3 +439,34 @@ fn a_wheel_notch_or_a_pinch_counts_as_the_users_zoom_and_a_fit_does_not() {
     rig.event(Event::Zoom(1.2));
     assert!(rig.canvas.take_user_zoomed(), "a pinch counts");
 }
+
+/// Issue #1: a Click, AutoClick or Move keeps its wait in `common.gap_ms`,
+/// not `delay_ms`, and its card must still show the clock badge, as a Type
+/// step's does. The badge shows the raw value the editor shows, not the
+/// value scaled by the run's speed.
+#[test]
+fn every_step_that_waits_shows_its_wait_on_the_card() {
+    use super::node::delay_badge;
+    use macronaut_core::script::{AutoClick, Click, Move, TypeText};
+    use macronaut_core::summary;
+    let mut s = Script::blank();
+    let mut gap = |mut k: Kind, ms: f64| {
+        k.common_mut().unwrap().gap_ms = ms;
+        let id = s.add(k, 0.0, 0.0);
+        s.nodes.iter().find(|n| n.id == id).unwrap().clone()
+    };
+    let click = gap(Kind::Click(Click::default()), 1000.0);
+    let auto = gap(Kind::AutoClick(AutoClick::default()), 250.0);
+    let mv = gap(Kind::Move(Move::default()), 1500.0);
+    let quiet = gap(Kind::Click(Click::default()), 0.0);
+    assert_eq!(delay_badge(&click), summary::format_duration(1000.0));
+    assert_eq!(delay_badge(&auto), summary::format_duration(250.0));
+    assert_eq!(delay_badge(&mv), summary::format_duration(1500.0));
+    assert_eq!(delay_badge(&quiet), "");
+
+    let id = s.add(Kind::Type(TypeText::default()), 0.0, 0.0);
+    let mut ty = s.nodes.iter().find(|n| n.id == id).unwrap().clone();
+    assert_eq!(delay_badge(&ty), "");
+    ty.delay_ms = 1000.0;
+    assert_eq!(delay_badge(&ty), summary::format_duration(1000.0));
+}

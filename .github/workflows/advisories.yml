@@ -26,4 +26,5 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check advisories
+          manifest-path: crates/Cargo.toml
           arguments: --config .github/deny.toml

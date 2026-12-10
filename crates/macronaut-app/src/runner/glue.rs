@@ -40,6 +40,9 @@ pub struct Live {
     /// The name of the End node the run last reached, which says how a
     /// script with several endings ended.
     pub end_name: Option<String>,
+    /// The run's `ending` variable as last set (the showcase keeps how it
+    /// ended there).
+    pub ending: Option<String>,
 }
 
 /// `hh:mm:ss` local time at `epoch`.
@@ -138,6 +141,8 @@ fn launch(app: &mut App, now_ui: f64) {
     let job = Job {
         settings: engine_settings(&app.settings, app.speed),
         script,
+        ready: app.run.launch_ready.take(),
+        at_end: app.run.launch_at_end.take(),
     };
     begin(app, on_canvas, &job.script, now_ui);
     let spawned = match (super::parts::given(), app.backend) {
@@ -183,6 +188,7 @@ fn begin(app: &mut App, on_canvas: bool, script: &macronaut_core::script::Script
     live.timer = NodeTimer::default();
     live.failure = None;
     live.end_name = None;
+    live.ending = None;
     live.fed = (0, 0);
     live.on_canvas = on_canvas;
     app.stats
@@ -231,6 +237,12 @@ fn take(app: &mut App, msg: RunMsg, now_ui: f64) {
             match &event {
                 Event::NodeEnter { desc, name, .. } if desc == "End" => {
                     live.end_name = Some(name.clone());
+                }
+                Event::NodeEnter { name, .. } => {
+                    crate::startup::welcome::on_step(&mut app.startup, name);
+                }
+                Event::SetVar { name, value } if name == "ending" => {
+                    live.ending = Some(value.to_string());
                 }
                 Event::Abort { reason, .. } => live.failure = Some(reason.clone()),
                 Event::Error { msg, .. } if live.failure.is_none() => {
@@ -281,12 +293,15 @@ fn finish(app: &mut App, status: Status, clicks: u64, keys: u64, now_ui: f64) {
     }
     save_log(app, status);
     if app.startup.showcase {
-        app.startup.showcase_result = Some(crate::startup::welcome::outcome(
+        let end = app.live.end_name.as_deref();
+        let mut out = crate::startup::welcome::outcome(
             status,
-            app.live.end_name.as_deref(),
+            end,
             app.live.failure.as_deref(),
             &app.live.log.text(),
-        ));
+        );
+        out.event = crate::startup::welcome::ending_event(status, end, app.live.ending.as_deref());
+        app.startup.showcase_result = Some(out);
     }
     record(app, clicks, keys);
 }

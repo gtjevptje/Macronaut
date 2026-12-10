@@ -5,12 +5,16 @@ editor. This repository is its Rust implementation.
 
 ## Building
 
+The Cargo workspace is `crates/`:
+
 ```
+cd crates
 cargo build --release
 cargo test --workspace
 ```
 
-The minimum supported Rust version is in `Cargo.toml` (`rust-version`).
+The exe lands in `crates/target/release/Macronaut.exe`. The minimum
+supported Rust version is in `crates/Cargo.toml` (`rust-version`).
 Windows is the only supported target.
 
 ## Layout
@@ -45,7 +49,7 @@ it at compile time; nothing about the look is decided in code.
 - Comments say why, not what. No history notes, no emoji, no TODOs in a
   release.
 - Dependencies are well-known, maintained crates. `cargo deny check` passes
-  (`cargo deny --config .github/deny.toml check`: licences compatible with
+  (`cargo deny --config ../.github/deny.toml check` in `crates/`: licences compatible with
   GPL-3.0-or-later, advisories, sources).
 - Every source file starts with
   `// SPDX-License-Identifier: GPL-3.0-or-later`.

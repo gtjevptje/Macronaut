@@ -416,6 +416,7 @@ fn a_window_condition_knows_the_program_and_kind_in_front() {
             class: "#32770".into(),
             timeout_s,
             maximized: None,
+            ..WindowTarget::default()
         }),
         negate: false,
     };

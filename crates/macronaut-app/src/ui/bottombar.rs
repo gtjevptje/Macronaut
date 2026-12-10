@@ -62,14 +62,14 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect) {
     );
     right.spacing_mut().item_spacing.x = sk.n("gap_s");
     let now = ui.input(|i| i.time);
-    if Button::new("Clear")
+    let clear = Button::new("Clear")
         .tone(Tone::Danger)
         .icon(icons::trash)
         .tooltip("Remove all nodes")
-        .show(&mut right, sk)
-        .clicked()
-        && can_clear(app)
-    {
+        .show(&mut right, sk);
+    // The guide's Clear step points here (`ui::clear_hint`).
+    app.ui.clear_rect = Some(clear.rect);
+    if clear.clicked() && can_clear(app) {
         app.open(Overlay::Confirm(Confirm::clear_script()));
     }
     if Button::new("Save")

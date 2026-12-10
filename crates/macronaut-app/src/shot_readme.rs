@@ -75,7 +75,7 @@ pub fn focus(script: &Script) -> Option<Rect> {
 }
 
 /// The words GitHub shows someone signed in who has not starred.
-const PAGE: [&str; 3] = ["Watch", "Fork", "Star"];
+const PAGE: [&str; 4] = ["Code", "Watch", "Fork", "Star"];
 const RUN_UP: &str = "<run box>";
 const MAXED: &str = "<maximised>";
 
@@ -90,7 +90,12 @@ pub fn happy_run(script: &Script) -> Vec<RunMsg> {
             let has = |w: &str| sc.iter().any(|x| x == w);
             Ok(match &c.test {
                 Test::Text(t) => has(&t.text),
+                // No GitHub page anywhere before the run; after Enter the
+                // project page is in front.
+                Test::Window(w) if w.anywhere => has("Fork"),
                 Test::Window(w) if w.maximized == Some(false) => has("Fork") && !has(MAXED),
+                Test::Window(w) if w.title.starts_with("Stargazers") => has("Code"),
+                Test::Window(w) if !w.title.is_empty() => has("Fork"),
                 Test::Window(w) => w.program == "explorer.exe" && has(RUN_UP),
                 _ => false,
             })
@@ -100,6 +105,10 @@ pub fn happy_run(script: &Script) -> Vec<RunMsg> {
             match &n.kind {
                 Kind::DetectText(d) => {
                     let found = sc.contains(&d.target.text);
+                    if found && d.then.click && d.target.text == "Code" {
+                        sc.clear();
+                        sc.extend(PAGE.iter().map(|w| w.to_string()));
+                    }
                     if found && d.then.click && d.target.text == "Star" {
                         sc.retain(|w| w != "Star");
                         sc.push("Starred".into());

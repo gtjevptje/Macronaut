@@ -60,6 +60,8 @@ pub enum ShotState {
     /// The one-time zoom hint over the default canvas (every other shot
     /// leaves it out).
     ZoomHint,
+    /// The guide's Clear step: Star Macronaut on the canvas after its run.
+    ClearHint,
     /// The Node settings panel.
     NodeSettings,
     /// A canvas state: routes, a node menu, empty, zoomed out, 300 nodes.
@@ -124,6 +126,7 @@ impl ShotState {
             "edit-autoclick" => ShotState::Edit(EditShot::AutoClick),
             "node-settings" => ShotState::NodeSettings,
             "zoom-hint" => ShotState::ZoomHint,
+            "clear-hint" => ShotState::ClearHint,
             "clicking" => ShotState::Clicking,
             "run-failed" => ShotState::RunFailed,
             "runlog-full" => ShotState::RunlogFull,
@@ -166,6 +169,17 @@ pub fn arm(app: &mut App, path: PathBuf, zoom: Option<f32>, state: ShotState) {
 pub fn apply(app: &mut App, state: ShotState) {
     match state {
         ShotState::Default | ShotState::ZoomHint => {}
+        ShotState::ClearHint => {
+            if let Some((_, star)) = macronaut_core::starters::all()
+                .into_iter()
+                .find(|(n, _)| *n == macronaut_core::starters::STAR_MACRONAUT)
+            {
+                app.script = star;
+                app.saved = app.script.clone();
+                app.name = macronaut_core::starters::STAR_MACRONAUT.into();
+            }
+            crate::ui::clear_hint::arm(app);
+        }
         ShotState::Clicker => app.ui.drawer_open = true,
         ShotState::Library => {
             crate::shot_fixtures::library(app);
@@ -397,6 +411,7 @@ mod tests {
             "edit-autoclick",
             "node-settings",
             "zoom-hint",
+            "clear-hint",
             "readme-hero",
             "readme-clicker",
             "readme-detect",

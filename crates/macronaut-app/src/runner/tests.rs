@@ -38,7 +38,71 @@ fn job(script: Script) -> Job {
             smooth_mouse: false,
             ..macronaut_engine::Settings::default()
         },
+        ready: None,
+        at_end: None,
     }
+}
+
+/// The maintainer's trials, 9 and 10 Dec: Win+R went out only once he brought
+/// Macronaut back. The showcase waited for the minimised window to start
+/// it, and a minimised window runs nothing. Now the run starts at once and
+/// its own thread waits for the window to be out of the way.
+#[test]
+fn a_run_with_a_ready_check_sends_nothing_until_it_says_yes() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let parts = FakeParts::virtual_time();
+    let input = parts.input.clone();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let seen = asked.clone();
+    let probe = input.clone();
+    let mut j = job(chain(vec![Kind::Key(Key {
+        keys: vec!["enter".into()],
+        mode: KeyMode::Tap,
+        ..Default::default()
+    })]));
+    j.ready = Some(Ready::new(move || {
+        // No key may have gone out while it is not ready.
+        assert!(probe.calls().is_empty());
+        seen.fetch_add(1, Ordering::SeqCst) >= 3
+    }));
+    let msgs = collect(spawn(j, parts, Controls::new(1.0)).unwrap());
+    assert_eq!(status_of(&msgs), Status::Done);
+    assert!(asked.load(Ordering::SeqCst) >= 4);
+    assert!(!input.calls().is_empty(), "the key went out once ready");
+}
+
+#[test]
+fn a_ready_check_that_never_says_yes_gives_up_and_runs() {
+    let parts = FakeParts::virtual_time();
+    let input = parts.input.clone();
+    let mut j = job(chain(vec![Kind::Key(Key {
+        keys: vec!["enter".into()],
+        mode: KeyMode::Tap,
+        ..Default::default()
+    })]));
+    j.ready = Some(Ready::new(|| false));
+    let t0 = Instant::now();
+    let msgs = collect(spawn(j, parts, Controls::new(1.0)).unwrap());
+    assert_eq!(status_of(&msgs), Status::Done);
+    assert!(t0.elapsed() >= READY_GIVE_UP);
+    assert!(!input.calls().is_empty());
+}
+
+/// The maintainer's trial, 10 Dec: after the showcase Macronaut stayed minimised.
+/// A minimised window runs nothing, so the run's own thread brings it back.
+#[test]
+fn a_run_ends_with_its_end_hook_once_on_its_own_thread() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let parts = FakeParts::virtual_time();
+    let mut j = job(chain(vec![]));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    j.at_end = Some(Hook::new(move || {
+        seen.fetch_add(1, Ordering::SeqCst);
+    }));
+    let msgs = collect(spawn(j, parts, Controls::new(1.0)).unwrap());
+    assert_eq!(status_of(&msgs), Status::Done);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
 fn chain(kinds: Vec<Kind>) -> Script {

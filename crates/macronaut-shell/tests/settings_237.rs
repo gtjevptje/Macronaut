@@ -132,9 +132,11 @@ fn a_237_settings_file_loads_as_it_is_and_round_trips() {
     for (k, v) in &original {
         assert_eq!(back.get(k), Some(v), "{k}");
     }
-    // The keys 2.3.7 never wrote are the remaster's welcome, star and
-    // zoom hint.
-    assert_eq!(back.len(), original.len() + 3);
+    // The keys 2.3.7 never wrote are the remaster's welcome, star, zoom
+    // hint, once-per-copy counts and the use question.
+    assert_eq!(back.len(), original.len() + 5);
+    assert_eq!(back.get("use_asked"), Some(&Value::Bool(false)));
+    assert_eq!(back.get("usage_once"), Some(&Value::String(String::new())));
     assert_eq!(back.get("welcome_shown"), Some(&Value::Bool(false)));
     assert_eq!(back.get("github_starred"), Some(&Value::Bool(false)));
     assert_eq!(back.get("zoom_hint_shown"), Some(&Value::Bool(false)));

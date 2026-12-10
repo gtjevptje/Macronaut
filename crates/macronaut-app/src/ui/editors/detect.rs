@@ -314,6 +314,22 @@ pub fn form(ui: &mut Ui, ed: &mut Ed, kind: &mut Kind) {
                             "Ignore the same words in other windows and on other monitors. Replaces the search area.",
                         );
                     });
+                    if d.target.active_window {
+                        row(ui, sk, "Window title", |ui| {
+                            let w = ui.available_width();
+                            let r = kit::text_field(
+                                ui,
+                                sk,
+                                &mut d.target.window_title,
+                                w,
+                                "optional, e.g. owner/repo",
+                            );
+                            kit::tip(
+                                r,
+                                "Read only while the window in front's title holds this name, and click only into that window.",
+                            );
+                        });
+                    }
                     row(ui, sk, "Min. confidence", |ui| {
                         dec(
                             ui,

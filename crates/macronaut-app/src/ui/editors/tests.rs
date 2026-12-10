@@ -179,6 +179,7 @@ fn samples() -> Vec<Kind> {
                 timeout_s: 3.0,
                 store_var: "seen".into(),
                 active_window: true,
+                window_title: "owner/repo".into(),
             },
             then: ThenClick::default(),
             common: common.clone(),

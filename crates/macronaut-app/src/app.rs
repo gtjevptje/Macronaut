@@ -157,6 +157,10 @@ pub struct Run {
     /// A script a launcher key started: the next launch runs it instead of
     /// the open one.
     pub launch_script: Option<Script>,
+    /// What the next launch's thread waits for before its first step.
+    pub launch_ready: Option<crate::runner::Ready>,
+    /// What the next launch's thread does once it has ended.
+    pub launch_at_end: Option<crate::runner::Hook>,
 }
 
 impl Default for Run {
@@ -169,6 +173,8 @@ impl Default for Run {
             handle: None,
             launch: false,
             launch_script: None,
+            launch_ready: None,
+            launch_at_end: None,
         }
     }
 }
@@ -219,6 +225,8 @@ impl Run {
         self.countdown_from = None;
         self.launch = false;
         self.launch_script = None;
+        self.launch_ready = None;
+        self.launch_at_end = None;
         if let Some(h) = &self.handle {
             h.request_stop();
         }
@@ -288,6 +296,11 @@ pub struct UiState {
     pub settings_tab: usize,
     /// The one-line messages at the bottom of the canvas.
     pub toasts: Toasts,
+    /// The guide's Clear step is armed: a showcase run ended
+    /// (`ui::clear_hint`).
+    pub clear_hint: bool,
+    /// Where the bottom bar drew Clear this frame, for that step's arrow.
+    pub clear_rect: Option<egui::Rect>,
     /// A "Pick a spot" was asked for; the screen picker takes it from here.
     pub pick_spot_requested: bool,
     /// The Library's list, selection and search.
@@ -385,6 +398,8 @@ pub struct App {
     pub startup: crate::startup::Startup,
     /// Hotkeys, tray, screen overlays, match tests and the recorder.
     pub outside: crate::outside::OutsideState,
+    /// Undo and redo of the open script.
+    pub history: crate::history::History,
 }
 
 impl App {
@@ -423,6 +438,7 @@ impl App {
             live: crate::runner::Live::default(),
             startup: crate::startup::Startup::default(),
             outside: crate::outside::OutsideState::default(),
+            history: crate::history::History::default(),
         }
     }
 
@@ -458,10 +474,14 @@ impl eframe::App for App {
     /// hotkeys and the tray keep working.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::startup::take_show(self, ctx);
+        crate::startup::welcome::hide_for_showcase(self, ctx);
         crate::outside::logic(self, ctx);
         // The showcase runs with the window minimised, which draws no
         // frames: its end must bring the window back from here.
         crate::startup::welcome::after_showcase(self, ctx);
+        if let Some(note) = crate::startup::welcome::take_note(&mut self.startup) {
+            crate::outside::say(self, ctx, note);
+        }
         if let Some(place) = self.hwnd.and_then(macronaut_win::desktop::window_place) {
             crate::store::note_place(&mut self.settings, place);
         }

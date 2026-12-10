@@ -223,6 +223,16 @@ pub trait Screen {
     /// Whether the window in front is maximised; `None` when there is none
     /// (or it is Macronaut itself).
     fn foreground_maximized(&mut self) -> Option<bool>;
+    /// Which window is in front, as a handle that stays the same while
+    /// that window does; `None` when there is none.
+    fn foreground_id(&mut self) -> Option<u64>;
+    /// The titles of every visible top-level window but Macronaut's own.
+    fn window_titles(&mut self) -> Vec<String>;
+    /// Bring the window titled exactly `title` to the front, restoring it
+    /// when minimised. Whether it worked shows in the window in front.
+    fn bring_to_front(&mut self, title: &str) {
+        let _ = title;
+    }
 }
 
 /// Time. `now` must be a high-resolution clock (never the 15.6 ms tick);
