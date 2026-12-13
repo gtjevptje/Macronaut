@@ -2,7 +2,7 @@
 //! The README's pictures: `--state readme-hero`, `readme-clicker` and
 //! `readme-detect`, made with
 //! `Macronaut.exe --screenshot <png> --state readme-hero --size 1920x1080
-//! --theme cosmic_deep`.
+//! --theme graphite`.
 //!
 //! All three show the example canvas (`demo`), saved and named, fitted to
 //! the window. The hero's run is the scripted one the other run pictures
@@ -57,8 +57,9 @@ fn detect_node(app: &mut App) -> String {
             },
             ..Default::default()
         }),
+        // Under Start and the Wait, where the example leaves room.
         0.0,
-        0.0,
+        26.0 * 11.0,
     );
     if let Some(n) = app.script.node_mut(&id) {
         n.name = "find the icon".into();
@@ -81,6 +82,11 @@ fn icon_beside_cwd() {
 
 /// Puts the window in the README state `shot`.
 pub fn apply(app: &mut App, shot: ReadmeShot) {
+    // A settled copy: no first-look dot on Feedback, no shimmer on the
+    // closed Auto-clicker button.
+    app.settings.feedback_seen = true;
+    app.settings.autoclicker_seen = true;
+    app.settings.panel_intro_done = true;
     app.script = crate::demo::script();
     app.name = NAME.into();
     app.path = None;

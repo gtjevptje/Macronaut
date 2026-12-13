@@ -27,9 +27,8 @@ pas de compte, rien d'autre à installer. Il se met à jour tout seul.</i></p>
 - **Un auto clicker simple.** Ouvrez le panneau Auto-clicker en bas à gauche :
   intervalle, bouton de la souris, nombre de répétitions, position. Appuyez sur
   Start ou F8, c'est tout.
-- **Des scripts d'exemple déjà prêts.** Un auto clicker, un script qui garde
-  votre PC éveillé par de petits mouvements de souris, et Star Macronaut, une
-  courte démo qui trouve son chemin sur une page web en lisant l'écran.
+- **Des scripts d'exemple déjà prêts.** Un auto clicker et un script
+  qui empêche un jeu de vous déconnecter pour inactivité.
 - **Un enregistreur de macros.** Enregistrez vos clics, vos touches, le
   défilement et les glisser-déposer : tout arrive sous forme d'étapes que vous
   pouvez modifier, les pauses comme étapes Wait.

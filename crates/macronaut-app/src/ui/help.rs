@@ -57,9 +57,9 @@ pub const TEXT: &[Block] = &[
     ),
     Block::Heading("Starter scripts"),
     Block::Para(
-        "Open the script library to find the starter scripts that come with Macronaut, such as \
-         **Auto-clicker**, **Click 100 times then stop** and **Example - react to the screen**. Open one to \
-         see how its boxes and wires are laid out, then copy it and change it to suit you.",
+        "Open the script library to find the two starter scripts that come with Macronaut: \
+         **Auto-clicker** and **Idle movement**, which keeps a game from kicking you for being away. \
+         Open one to see how its boxes and wires are laid out, then copy it and change it to suit you.",
     ),
     Block::Heading("The auto-clicker"),
     Block::Para(
@@ -198,10 +198,12 @@ mod tests {
             "a mistake cannot run for ever",
             "A **detect** step reacts to the screen.",
             "the Loop reacts to what is on the screen instead of running blind",
-            "**Example - react to the screen**",
+            "**Auto-clicker** and **Idle movement**",
         ] {
             assert!(all.contains(phrase), "{phrase}");
         }
+        assert!(!all.contains("Click 100 times"));
+        assert!(!all.contains("Example - "));
         assert!(!all.contains("watches the screen"));
         assert!(!all.contains("waits for the screen"));
         assert!(!all.contains("Pro"));

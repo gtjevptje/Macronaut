@@ -33,8 +33,9 @@ pub fn family_from_scans(a: Option<u16>, z: Option<u16>, y: Option<u16>) -> Opti
 pub use sys::client_animations;
 #[cfg(windows)]
 pub use sys::{
-    balloon, interception_installed, layout_family, move_window, own_window_at, primary_scale,
-    restore_place, set_window_region, window_minimised, window_place, window_rect, work_area_at,
+    balloon, interception_installed, layout_family, move_window, on_a_monitor, own_window_at,
+    primary_scale, primary_work_area, restore_place, set_window_region, window_minimised,
+    window_place, window_rect, work_area_at,
 };
 
 #[cfg(windows)]
@@ -42,8 +43,9 @@ mod sys {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::Foundation::{HWND, POINT};
     use windows::Win32::Graphics::Gdi::{
-        CreateRectRgn, DeleteObject, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST,
-        MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, SetWindowRgn,
+        CreateRectRgn, DeleteObject, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST,
+        MONITOR_DEFAULTTONULL, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+        MonitorFromRect, SetWindowRgn,
     };
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -247,7 +249,34 @@ mod sys {
     pub fn work_area_at(x: i32, y: i32) -> Option<[i32; 4]> {
         // SAFETY: MonitorFromPoint reads only its arguments; NEAREST
         // always gives a monitor.
-        let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+        work_area_of(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) })
+    }
+
+    /// The primary monitor's work area (without its taskbar): `[x, y, w,
+    /// h]` in physical pixels.
+    pub fn primary_work_area() -> Option<[i32; 4]> {
+        // SAFETY: MonitorFromPoint reads only its arguments; PRIMARY
+        // always gives a monitor.
+        work_area_of(unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) })
+    }
+
+    /// Whether any monitor shows part of `[x, y, w, h]` (physical pixels
+    /// of the virtual desktop).
+    pub fn on_a_monitor(rect: [i32; 4]) -> bool {
+        let [x, y, w, h] = rect;
+        let r = RECT {
+            left: x,
+            top: y,
+            right: x.saturating_add(w),
+            bottom: y.saturating_add(h),
+        };
+        // SAFETY: `r` is a live RECT; with DEFAULTTONULL the answer is null
+        // when no monitor meets it.
+        !unsafe { MonitorFromRect(&r, MONITOR_DEFAULTTONULL) }.is_invalid()
+    }
+
+    /// The work area of `monitor`: `[x, y, w, h]` in physical pixels.
+    fn work_area_of(monitor: HMONITOR) -> Option<[i32; 4]> {
         let mut info = MONITORINFO {
             cbSize: std::mem::size_of::<MONITORINFO>() as u32,
             ..Default::default()
@@ -317,6 +346,10 @@ mod sys {
             assert!(!balloon(0, "t", "x"));
             assert_eq!(window_place(0), None);
             assert!(!restore_place(0, [0, 0, 100, 100]));
+            let work = primary_work_area().expect("a primary monitor");
+            assert!(work[2] > 0 && work[3] > 0);
+            assert!(on_a_monitor(work));
+            assert!(!on_a_monitor([i32::MIN / 2, i32::MIN / 2, 100, 100]));
             let _ = client_animations();
             assert_eq!(wide::<4>("abcdef"), [97, 98, 99, 0]);
         }

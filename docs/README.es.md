@@ -27,9 +27,8 @@ sin cuenta. Se actualiza solo.</i></p>
 - **Un auto clicker sencillo.** Abre el panel Auto-clicker abajo a la izquierda:
   intervalo, botón del ratón, número de repeticiones, posición. Pulsa Start o
   F8 y listo.
-- **Scripts de ejemplo ya preparados.** Un auto clicker, uno que mantiene tu PC
-  despierto con pequeños movimientos del ratón, y Star Macronaut, una breve
-  demostración que se orienta en una página web leyendo la pantalla.
+- **Scripts de ejemplo ya preparados.** Un auto clicker y uno que evita
+  que un juego te expulse por inactividad.
 - **Un grabador de macros.** Graba clics, teclas, desplazamiento y arrastres:
   todo llega al lienzo como pasos que puedes editar, y las pausas como pasos
   Wait.

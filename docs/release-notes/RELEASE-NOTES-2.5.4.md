@@ -1,0 +1,2 @@
+- The auto-clicker now starts tucked away for everyone
+- Old example scripts are cleaned up

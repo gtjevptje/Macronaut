@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! 5.9 Appearance: the nine themes as swatch cards, a family per row, painted in each theme's
 //! own colours, and "Keep Macronaut above other windows". Graphite is the
-//! default; the Cosmic family is the "Legacy" look, locked until the user
+//! default; the Cosmic family (shown as "Legacy Macronaut") is the
+//! "Legacy" look, locked until the user
 //! sends feedback or a bug report once.
 
 use crate::app::App;
@@ -37,9 +38,9 @@ pub fn choose_theme(app: &mut App, key: &str) -> bool {
 /// What each theme is, for its swatch's tooltip.
 pub fn theme_blurb(key: &str) -> &'static str {
     match key {
-        "cosmic" => "Cosmic, the original Macronaut look",
-        "cosmic_deep" => "Cosmic, darker, for a dim room",
-        "cosmic_soft" => "Cosmic, softer, with less contrast",
+        "cosmic" => "Legacy Macronaut, the original look",
+        "cosmic_deep" => "Legacy Macronaut, darker, for a dim room",
+        "cosmic_soft" => "Legacy Macronaut, softer, with less contrast",
         "graphite" => "Graphite is the default: a tight pro dark look",
         "graphite_deep" => "Graphite, almost black",
         "graphite_soft" => "Graphite, softer, with less contrast",
@@ -252,6 +253,24 @@ mod tests {
             ["cosmic", "cosmic_deep", "cosmic_soft"],
             "Legacy last"
         );
+    }
+
+    #[test]
+    fn the_legacy_family_is_called_legacy_macronaut_by_its_old_keys() {
+        let d = Design::load().unwrap();
+        let label = |k: &str| d.themes.iter().find(|t| t.key == k).unwrap().label.clone();
+        assert_eq!(label("cosmic"), "Legacy Macronaut");
+        assert_eq!(label("cosmic_deep"), "Legacy Macronaut Deep");
+        assert_eq!(label("cosmic_soft"), "Legacy Macronaut Soft");
+        for t in &d.themes {
+            assert!(!t.label.contains("Cosmic"), "{}", t.key);
+            assert!(!theme_blurb(&t.key).contains("Cosmic"), "{}", t.key);
+        }
+        // A settings file that chose the old look keeps it.
+        let mut a = app();
+        a.settings.legacy_unlocked = true;
+        assert!(choose_theme(&mut a, "cosmic_deep"));
+        assert_eq!(a.settings.theme, "cosmic_deep");
     }
 
     #[test]

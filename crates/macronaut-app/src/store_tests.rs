@@ -144,8 +144,11 @@ fn the_first_launch_converts_2_x_scripts_once_and_says_so() {
             backup.display()
         )
     );
-    // No starters beside the user's own scripts.
-    assert_eq!(macronaut_core::library::list(&data.scripts_dir()).len(), 2);
+    // The user's own scripts and the two current starters, added once.
+    assert_eq!(
+        macronaut_core::library::list(&data.scripts_dir()),
+        vec!["Auto-clicker", "Idle movement", "one", "two"]
+    );
 
     let mut second = app();
     load(&mut second, &data);
@@ -276,44 +279,85 @@ fn the_auto_clicker_shimmers_until_its_first_open_and_never_again() {
     let data = t.data();
     let mut a = app();
     load(&mut a, &data);
-    assert!(!a.settings.autoclicker_seen, "a fresh profile shimmers");
+    assert!(!a.settings.panel_intro_done, "a fresh profile shimmers");
     a.data = Some(data.clone());
     a.ui.drawer_open = true;
     crate::ui::clicker::note_seen(&mut a);
-    assert!(a.settings.autoclicker_seen);
+    assert!(a.settings.panel_intro_done);
     // Written at once, not after the debounce.
     let on_disk = fs::read_to_string(data.settings_file()).unwrap();
-    assert!(on_disk.contains("\"autoclicker_seen\": true"), "{on_disk}");
+    assert!(on_disk.contains("\"panel_intro_done\": true"), "{on_disk}");
     a.ui.drawer_open = false;
     flush_settings(&mut a, &data);
     let mut b = app();
     load(&mut b, &data);
     assert!(!b.ui.drawer_open);
-    assert!(b.settings.autoclicker_seen, "gone after a reload");
+    assert!(b.settings.panel_intro_done, "gone after a reload");
+}
+
+/// What a start on `file` shows: the panel open, the window folded, the
+/// button shimmering.
+fn first_start(file: Option<&str>) -> (App, TempDir) {
+    let t = TempDir::new("panel-intro");
+    let data = t.data();
+    if let Some(f) = file {
+        data.ensure();
+        fs::write(data.settings_file(), f).unwrap();
+    }
+    let mut a = app();
+    load(&mut a, &data);
+    a.data = Some(data);
+    (a, t)
 }
 
 #[test]
-fn a_user_who_already_used_the_auto_clicker_never_sees_the_shimmer() {
-    for (file, seen) in [
-        (r#"{"last_face": "basic"}"#, true),
-        (
-            r#"{"last_face": "advanced", "compact_clicker": true}"#,
-            true,
-        ),
-        (r#"{"last_face": "advanced"}"#, false),
-        (
-            r#"{"last_face": "basic", "autoclicker_seen": false}"#,
-            false,
-        ),
+fn every_profile_starts_this_version_collapsed_with_the_shimmer() {
+    // The maintainer, on 2.5.3 with his own profile: "the autoclicker is not
+    // collapsed on startup". A fresh profile and every upgrade alike.
+    for file in [
+        None,
+        Some(r#"{"last_face": "basic"}"#),
+        Some(r#"{"last_face": "basic", "autoclicker_seen": true}"#),
+        Some(r#"{"last_face": "basic", "compact_clicker": true, "autoclicker_seen": true}"#),
+        Some(r#"{"last_face": "advanced"}"#),
     ] {
-        let t = TempDir::new("shimmer-old");
-        let data = t.data();
-        data.ensure();
-        fs::write(data.settings_file(), file).unwrap();
-        let mut a = app();
-        load(&mut a, &data);
-        assert_eq!(a.settings.autoclicker_seen, seen, "{file}");
+        let (a, _t) = first_start(file);
+        assert!(!a.ui.drawer_open, "collapsed: {file:?}");
+        assert!(!a.ui.fold.active(), "not folded: {file:?}");
+        assert!(!a.settings.panel_intro_done, "shimmers: {file:?}");
     }
+}
+
+#[test]
+fn after_one_open_a_restart_remembers_how_the_panel_was_left() {
+    let (mut a, t) = first_start(Some(r#"{"last_face": "basic", "autoclicker_seen": true}"#));
+    let data = t.data();
+    a.ui.drawer_open = true;
+    crate::ui::clicker::note_seen(&mut a);
+    flush_settings(&mut a, &data);
+    // Left open: opens open, no shimmer.
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(b.ui.drawer_open);
+    assert!(b.settings.panel_intro_done);
+    // Left closed: opens closed, still no shimmer.
+    b.ui.drawer_open = false;
+    flush_settings(&mut b, &data);
+    let mut c = app();
+    load(&mut c, &data);
+    assert!(!c.ui.drawer_open);
+    assert!(c.settings.panel_intro_done);
+}
+
+#[test]
+fn closing_the_app_before_opening_the_panel_keeps_the_intro_for_next_time() {
+    let (mut a, t) = first_start(Some(r#"{"last_face": "basic"}"#));
+    let data = t.data();
+    flush_settings(&mut a, &data);
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(!b.ui.drawer_open);
+    assert!(!b.settings.panel_intro_done, "it still shimmers");
 }
 
 #[test]
@@ -321,7 +365,12 @@ fn a_basic_user_finds_the_auto_clicker_drawer_open_and_it_is_remembered() {
     let t = TempDir::new("face");
     let data = t.data();
     data.ensure();
-    fs::write(data.settings_file(), r#"{"last_face": "basic"}"#).unwrap();
+    // Past the first-start intro: the remembered face counts.
+    fs::write(
+        data.settings_file(),
+        r#"{"last_face": "basic", "panel_intro_done": true}"#,
+    )
+    .unwrap();
     let mut a = app();
     load(&mut a, &data);
     assert!(a.ui.drawer_open);
@@ -331,7 +380,11 @@ fn a_basic_user_finds_the_auto_clicker_drawer_open_and_it_is_remembered() {
     load(&mut b, &data);
     assert!(!b.ui.drawer_open);
     // A file from before Basic existed has no last_face: the canvas.
-    fs::write(data.settings_file(), r#"{"interval_ms": 9}"#).unwrap();
+    fs::write(
+        data.settings_file(),
+        r#"{"interval_ms": 9, "panel_intro_done": true}"#,
+    )
+    .unwrap();
     let mut c = app();
     load(&mut c, &data);
     assert!(!c.ui.drawer_open);
@@ -469,6 +522,67 @@ fn the_window_place_is_kept_and_read_back() {
     assert_eq!(saved_place(&s), None);
 }
 
+#[test]
+fn a_first_launch_opens_in_the_middle_of_the_main_screen() {
+    // A 1920 x 1080 main monitor with a 48 px taskbar at the bottom.
+    let work = Some([0, 0, 1920, 1032]);
+    let anywhere = |_: [i32; 4]| true;
+    // No saved place: centred on the work area at the start size.
+    assert_eq!(
+        start_place(None, anywhere, work, Some([1280, 780])),
+        Some([320, 126, 1280, 780])
+    );
+    // A start size bigger than the work area is cut down to it.
+    assert_eq!(
+        start_place(None, anywhere, Some([0, 0, 1280, 680]), Some([1491, 868])),
+        Some([0, 0, 1280, 680])
+    );
+    // A taskbar at the top moves the workspace origin down with it: the
+    // same workspace place is 48 px lower on the screen.
+    assert_eq!(
+        start_place(None, anywhere, Some([0, 48, 1920, 1032]), Some([1280, 780])),
+        Some([320, 126, 1280, 780])
+    );
+    // Nothing known about the screen: Windows decides.
+    assert_eq!(start_place(None, anywhere, None, Some([1280, 780])), None);
+    let s = Settings::default();
+    assert_eq!(
+        start_place(saved_place(&s), anywhere, work, Some([1280, 780])),
+        Some([320, 126, 1280, 780]),
+        "a fresh profile has no place"
+    );
+}
+
+#[test]
+fn a_saved_place_stays_unless_no_monitor_shows_it() {
+    let work = Some([0, 0, 1920, 1032]);
+    let left_monitor = [-1724, 83, 1491, 868];
+    let shown = |r: [i32; 4]| r[0] + r[2] > -1920 && r[0] < 1920;
+    assert_eq!(
+        start_place(Some(left_monitor), shown, work, Some([1280, 780])),
+        Some(left_monitor),
+        "a place on another monitor stays"
+    );
+    // The monitor test sees screen coordinates: workspace plus the work
+    // area's top-left.
+    let seen = std::cell::Cell::new([0; 4]);
+    let _ = start_place(
+        Some([10, 20, 300, 200]),
+        |r| {
+            seen.set(r);
+            true
+        },
+        Some([0, 48, 1920, 1032]),
+        None,
+    );
+    assert_eq!(seen.get(), [10, 68, 300, 200]);
+    // The left monitor was unplugged: centred on the main one.
+    assert_eq!(
+        start_place(Some(left_monitor), |_| false, work, Some([1280, 780])),
+        Some([320, 126, 1280, 780])
+    );
+}
+
 /// The Star Macronaut demo exactly as 2.5.2 wrote it into a library.
 const STAR_252: &str =
     include_str!("../../macronaut-core/src/starters/retired/star-macronaut-2.5.2.json");
@@ -510,21 +624,115 @@ fn an_untouched_star_demo_is_put_away_and_the_canvas_opens_empty() {
     assert_eq!(a.path, None, "opens on the empty canvas");
     assert_eq!(a.name, UNTITLED);
     assert!(a.settings.last_sequence_path.is_empty());
-    assert!(a.settings.star_demo_archived);
+    assert!(a.settings.old_starters_retired);
 }
 
 #[test]
-fn an_edited_star_demo_stays_and_still_opens() {
+fn an_edited_star_demo_is_put_away_too() {
     let t = TempDir::new("star-edited");
     let data = t.data();
     let mut s: Script = serde_json::from_str(STAR_252).unwrap();
     s.nodes.pop();
-    let star = profile_252(&data, &serde_json::to_string_pretty(&s).unwrap());
+    let edited = serde_json::to_string_pretty(&s).unwrap();
+    let star = profile_252(&data, &edited);
     let mut a = app();
     load(&mut a, &data);
-    assert!(star.exists());
-    assert_eq!(a.path.as_deref(), Some(star.as_path()));
-    assert!(a.settings.star_demo_archived, "looked once, never again");
+    assert!(!star.exists());
+    let kept = data
+        .scripts_dir()
+        .join("_archief")
+        .join("Star Macronaut.json");
+    assert_eq!(
+        fs::read_to_string(&kept).unwrap(),
+        edited,
+        "moved, not deleted"
+    );
+    assert_eq!(a.path, None, "opens on the empty canvas");
+    assert!(a.settings.last_sequence_path.is_empty());
+}
+
+#[test]
+fn the_library_keeps_own_scripts_and_the_two_current_starters() {
+    let t = TempDir::new("starters-2x");
+    let data = t.data();
+    let dir = data.scripts_dir();
+    // A 2.5.2 profile that came from 2.x: the demo, the 2.x starters
+    // (converted at its first start, one of them edited) and its own script.
+    profile_252(&data, STAR_252);
+    for name in [
+        "Auto-clicker",
+        "Click 100 times then stop",
+        "Press a key 50 times",
+        "Type a block of text",
+        "Example - react to the screen",
+    ] {
+        fs::write(dir.join(format!("{name}.json")), old_starter(name)).unwrap();
+    }
+    let edited = dir.join("Press a key 50 times.json");
+    let mut s = Script::blank();
+    s.add(
+        macronaut_core::script::Kind::Wait(macronaut_core::script::Wait {
+            ms: 300.0,
+            ..Default::default()
+        }),
+        200.0,
+        0.0,
+    );
+    fs::write(&edited, serde_json::to_string_pretty(&s).unwrap()).unwrap();
+    fs::write(
+        dir.join("Mine.json"),
+        serde_json::to_string_pretty(&s).unwrap(),
+    )
+    .unwrap();
+    let mut a = app();
+    load(&mut a, &data);
+    assert_eq!(
+        macronaut_core::library::list(&dir),
+        vec![
+            "Auto-clicker".to_string(),
+            "Idle movement".into(),
+            "Mine".into(),
+            "Press a key 50 times".into(),
+        ]
+    );
+    // The 2.x Auto-clicker was put away and the current one written.
+    let current = macronaut_core::library::load(&dir.join("Auto-clicker.json"))
+        .unwrap()
+        .0;
+    let want = macronaut_core::starters::all()
+        .into_iter()
+        .find(|(n, _)| *n == "Auto-clicker")
+        .unwrap()
+        .1;
+    assert_eq!(current, want);
+    assert_eq!(fs::read_dir(dir.join("_archief")).unwrap().count(), 5);
+    assert!(a.settings.old_starters_retired);
+}
+
+/// A 2.x starter in the v3 format, as a 2.5 copy's first start left it.
+fn old_starter(name: &str) -> String {
+    let d = TempDir::new("old-starter");
+    let p = d.0.join(format!("{name}.json"));
+    let json = match name {
+        "Auto-clicker" => {
+            include_str!("../../macronaut-core/src/starters/retired/2x/auto-clicker-2.json")
+        }
+        "Click 100 times then stop" => include_str!(
+            "../../macronaut-core/src/starters/retired/2x/click-100-times-then-stop-2.json"
+        ),
+        "Press a key 50 times" => {
+            include_str!("../../macronaut-core/src/starters/retired/2x/press-a-key-50-times-2.json")
+        }
+        "Type a block of text" => {
+            include_str!("../../macronaut-core/src/starters/retired/2x/type-a-block-of-text-1.json")
+        }
+        _ => include_str!(
+            "../../macronaut-core/src/starters/retired/2x/example-react-to-the-screen-1.json"
+        ),
+    };
+    fs::write(&p, json).unwrap();
+    macronaut_core::library::convert_folder(&d.0, &d.0.join("originals"), 1.0);
+    fs::read_to_string(&p).unwrap()
 }
 
 #[test]
@@ -535,13 +743,16 @@ fn a_second_start_does_not_look_again() {
     let mut a = app();
     load(&mut a, &data);
     flush_settings(&mut a, &data);
-    // The user puts the demo back (or a copy turns up): it is theirs now.
+    // The user puts the demo back (or a copy turns up): it is theirs now,
+    // and the starter they deleted stays deleted.
     let star = data.scripts_dir().join("Star Macronaut.json");
     fs::write(&star, STAR_252).unwrap();
+    fs::remove_file(data.scripts_dir().join("Idle movement.json")).unwrap();
     let mut b = app();
     load(&mut b, &data);
     assert!(star.exists());
-    assert!(b.settings.star_demo_archived);
+    assert!(!data.scripts_dir().join("Idle movement.json").exists());
+    assert!(b.settings.old_starters_retired);
     let archived = fs::read_dir(data.scripts_dir().join("_archief"))
         .unwrap()
         .count();

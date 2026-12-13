@@ -134,9 +134,12 @@ fn a_237_settings_file_loads_as_it_is_and_round_trips() {
     }
     // The keys 2.3.7 never wrote are the remaster's welcome, star, zoom
     // hint, once-per-copy counts, the use question, the Legacy unlock, the
-    // Feedback button's dot, compact mode, the Auto-clicker shimmer, the
-    // put-away demo and the one-time move to Graphite.
-    assert_eq!(back.len(), original.len() + 11);
+    // Feedback button's dot, compact mode, the Auto-clicker shimmer and its
+    // first-start intro, the put-away demo, the one-time move to Graphite
+    // and the retired starters.
+    assert_eq!(back.len(), original.len() + 13);
+    assert_eq!(back.get("panel_intro_done"), Some(&Value::Bool(false)));
+    assert_eq!(back.get("old_starters_retired"), Some(&Value::Bool(false)));
     assert_eq!(back.get("graphite_migrated"), Some(&Value::Bool(true)));
     assert_eq!(back.get("feedback_seen"), Some(&Value::Bool(false)));
     assert_eq!(back.get("legacy_unlocked"), Some(&Value::Bool(false)));

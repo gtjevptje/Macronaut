@@ -27,9 +27,8 @@ kein Konto, nichts weiter zu installieren. Sie aktualisiert sich selbst.</i></p>
 - **Ein einfacher Autoclicker.** Öffne unten links das Auto-clicker-Panel:
   Intervall, Maustaste, Anzahl der Wiederholungen, Position. Start oder F8
   drücken, fertig.
-- **Fertige Beispielskripte.** Ein Autoclicker, ein Skript, das deinen PC mit
-  kleinen Mausbewegungen wach hält, und Star Macronaut, eine kurze Demo, die
-  sich durch Lesen des Bildschirms auf einer Webseite zurechtfindet.
+- **Fertige Beispielskripte.** Ein Autoclicker und ein Skript, das
+  verhindert, dass ein Spiel dich wegen Inaktivität rauswirft.
 - **Ein Makro-Recorder.** Nimm Klicks, Tasten, Scrollen und Ziehen auf: alles
   landet als bearbeitbare Schritte auf der Arbeitsfläche, Pausen als
   Wait-Schritte.

@@ -39,4 +39,6 @@ pub mod screen;
 #[cfg(windows)]
 pub mod seh;
 #[cfg(windows)]
+pub mod session_end;
+#[cfg(windows)]
 pub mod win_os;

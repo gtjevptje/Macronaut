@@ -6,7 +6,7 @@ A **script** is what you build on the canvas or record: a set of steps and wires
 
 ## Ready-made scripts
 
-A brand-new library comes with three example scripts that need nothing filled in. Press **Play** and something happens. Each one has a note on the canvas saying what it does, how to stop it and which node to double-click.
+A brand-new library comes with two example scripts that need nothing filled in. Press **Play** and something happens. Each one has a note on the canvas saying what it does, how to stop it and which node to double-click.
 
 | Script | What it does |
 |---|---|

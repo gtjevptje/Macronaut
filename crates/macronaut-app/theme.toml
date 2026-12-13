@@ -693,7 +693,7 @@ example_body = "(its text)"
 # each palette.
 # ---------------------------------------------------------------------------
 [themes.cosmic]
-label = "Cosmic"
+label = "Legacy Macronaut"
 light = false   # (light = CURRENT_THEME == "daylight")
 # -- app palette tokens
 bg = "#0a0818"
@@ -783,7 +783,7 @@ scrollbar_handle = "#333845"   # (NODE_BORDER)
 scrollbar_handle_hover = "#99a1b0"   # (SUB_COL)
 
 [themes.cosmic_deep]
-label = "Cosmic Deep"
+label = "Legacy Macronaut Deep"
 light = false
 # -- Cosmic with its surfaces pulled toward black
 bg = "#06040d"
@@ -828,7 +828,7 @@ scrollbar_handle = "#2d255f"
 scrollbar_handle_hover = "#a79fd4"
 
 [themes.cosmic_soft]
-label = "Cosmic Soft"
+label = "Legacy Macronaut Soft"
 light = false
 # -- Cosmic with its surfaces lifted toward the text
 bg = "#1a1828"

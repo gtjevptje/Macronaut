@@ -140,6 +140,9 @@ pub struct Canvas {
     /// [`Canvas::take_user_zoomed`].
     user_zoomed: bool,
     fit_pending: bool,
+    /// Screenshots only: the part of the view a fit should fill, when a
+    /// panel (the run log, the auto-clicker drawer) covers the rest.
+    pub fit_room: Option<Rect>,
     menu: Option<MenuTarget>,
     /// Where the menu opens, screen coordinates: where the right button
     /// went down.
@@ -183,6 +186,7 @@ impl Default for Canvas {
             wheel_points: 0.0,
             user_zoomed: false,
             fit_pending: true,
+            fit_room: None,
             menu: None,
             menu_at: Pos2::ZERO,
             menu_of: None,
@@ -442,9 +446,15 @@ impl Canvas {
     }
 
     fn fit(&mut self, view: Rect, script: &Script, geo: &Geo) {
-        self.zoom = self.fit_zoom(view, script, geo);
+        let room = self.fit_room.map_or(view, |r| r.intersect(view));
+        let room = if room.width() > 50.0 && room.height() > 50.0 {
+            room
+        } else {
+            view
+        };
+        self.zoom = self.fit_zoom(room, script, geo);
         if let Some(b) = edit::bounds(script, geo) {
-            self.pan = b.center().to_vec2() - view.size() / (2.0 * self.zoom);
+            self.pan = b.center().to_vec2() - (room.center() - view.min) / self.zoom;
         }
     }
 

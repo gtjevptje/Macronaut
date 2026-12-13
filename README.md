@@ -2,8 +2,8 @@
 
 <p align="center"><b>An open-source auto clicker that reacts to the screen.</b><br>
 It starts as a plain auto clicker and grows into a full macro recorder and
-script builder: record your clicks and keystrokes, or draw a script that waits
-for something to appear, clicks it where it actually is, and keeps going when it
+script builder: record your clicks and keystrokes, or draw a script that reacts
+when something appears, clicks it where it actually is, and keeps going when it
 doesn't. In any Windows app, without writing code.</p>
 
 <p align="center"><b>English</b> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.es.md">Español</a></p>
@@ -40,9 +40,8 @@ Version 2.5 is a ground-up rewrite in Rust: the same app you know, a fraction of
 1. **The auto-clicker is one click away.** Open the Auto-clicker panel at the
    bottom left: interval, button, how many times, where. Press Start or F8.
    If that is all you came for, you are finished.
-2. **Example scripts are already in the library.** A plain auto-clicker, one
-   that keeps your PC awake with small mouse movements, and Star Macronaut, a
-   short demo that finds its way around a web page by reading the screen.
+2. **Example scripts are already in the library.** A plain auto-clicker and
+   Idle movement, which keeps a game from kicking you for being away.
    Open one and press Play. Nothing to set up first.
 3. **The canvas is where scripts live:** boxes for the things it does, wires
    for the order. Record yourself and it lands there as editable steps, or
@@ -50,7 +49,7 @@ Version 2.5 is a ground-up rewrite in Rust: the same app you know, a fraction of
 
 ## What it does that a plain auto clicker cannot
 
-**It waits for something, then clicks where that thing actually is.**
+**It reacts to the screen, and clicks where things actually are.**
 Point it at a button, a dialog or an icon. It searches the screen until that
 appears and clicks it where it found it, not at a coordinate that was right
 yesterday. Text works the same way, read with Windows' own OCR, and so does a
@@ -114,8 +113,8 @@ script can do. Every feature on this page is in the download.
 - Copy, paste and duplicate across the whole script or a selection
 
 **React to what's on screen**
-- **Find an image** — wait for a button, a dialog or an icon to appear, then click it
-- **Read text** — wait until specific words show up, using Windows' built-in OCR
+- **Find an image** — click a button, a dialog or an icon as soon as it appears
+- **Read text** — react when specific words show up, using Windows' built-in OCR
 - **Check a pixel** — the cheapest possible "is the panel open yet?"
 - Every detection has a **✓ true** and a **✗ false** branch
 
@@ -132,7 +131,7 @@ script can do. Every feature on this page is in the download.
 **Small and quiet**
 - One 17 MB `.exe` (or a 7 MB installer), no runtime, no admin needed to run
 - Checks for updates and applies them on restart, verified by SHA-256
-- Three themes, Cosmic, Graphite and Ember, each in a deep and a soft cut
+- Three themes, Graphite, Ember and Legacy Macronaut, each in a deep and a soft cut
 - Always-on-top mode and a tray icon
 
 ## Guides
@@ -183,11 +182,10 @@ Yes, all of it, under the GNU GPL v3. Every line that goes into the download is 
 
 There are no accounts. Scripts run entirely on your machine. What can leave it:
 the update check; an anonymous count of how many copies are used each day and
-week (one tiny download, no identifier, off in Settings › Privacy); and crash
-reports, only if you agree to them. A crash report carries the error, the
-version and which step was running, never your scripts, your keystrokes or
-anything on screen. If the Star Macronaut demo fails, its run log is sent as a
-crash report, unless crash reports are off.
+week (one tiny download, no identifier, off in Settings › Privacy); crash
+reports, only if you agree to them; and feedback, only when you send it. A
+crash report carries the error, the version and which step was running, never
+your scripts, your keystrokes or anything on screen.
 
 The [full privacy policy](https://gtjevptje.github.io/Macronaut/privacy.html) says exactly what is sent
 and how to have it deleted.

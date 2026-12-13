@@ -253,9 +253,12 @@ settings! {
     start_delay_seconds: i64 = 0,
     /// Starters were offered once.
     starters_seeded: bool = false,
-    /// The Star Macronaut demo older builds seeded was looked for once and,
-    /// when untouched, put away in the library's `_archief`.
+    /// 2.5.3 looked for an untouched Star Macronaut once. Kept so the key
+    /// round-trips; 2.5.4 reads `old_starters_retired` instead.
     star_demo_archived: bool = false,
+    /// Star Macronaut and the unedited 2.x starters were put away once, and
+    /// a missing Auto-clicker or Idle movement added back.
+    old_starters_retired: bool = false,
     /// Global start/stop toggle.
     start_stop_hotkey: String = "f8".into(),
     /// Second toggle key; empty means off.
@@ -375,6 +378,12 @@ settings! {
     /// The user opened the auto-clicker once: its button stops shimmering
     /// (the maintainer, 13 Dec 2026).
     autoclicker_seen: bool = false,
+    /// The first start of 2.5.4 or later is over: the auto-clicker was
+    /// opened once since. Until then every profile, fresh or upgraded,
+    /// starts with the panel collapsed and its button shimmering (the
+    /// maintainer, 14 Dec 2026). Not `autoclicker_seen`: a try build set
+    /// that on real profiles.
+    panel_intro_done: bool = false,
     /// The last saved or picked script, reopened at start.
     last_sequence_path: String = String::new(),
     /// Legacy single-window x.
@@ -674,12 +683,14 @@ mod tests {
         // once-per-copy counts, the Legacy unlock, the Feedback button's dot,
         // compact mode, the Auto-clicker shimmer, the put-away demo and the
         // one-time move to Graphite.
-        assert_eq!(KEYS.len(), 82);
+        assert_eq!(KEYS.len(), 84);
+        assert!(KEYS.contains(&"old_starters_retired"));
         assert!(KEYS.contains(&"graphite_migrated"));
         assert!(KEYS.contains(&"legacy_unlocked"));
         assert!(KEYS.contains(&"feedback_seen"));
         assert!(KEYS.contains(&"compact_clicker"));
         assert!(KEYS.contains(&"autoclicker_seen"));
+        assert!(KEYS.contains(&"panel_intro_done"));
         assert!(KEYS.contains(&"star_demo_archived"));
         assert!(KEYS.contains(&"welcome_shown"));
         assert!(KEYS.contains(&"usage_once"));

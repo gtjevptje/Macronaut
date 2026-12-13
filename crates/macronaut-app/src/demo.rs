@@ -8,7 +8,9 @@ use macronaut_core::vars::{CmpOp, SetOp};
 pub fn script() -> Script {
     let mut s = Script::blank();
     let g = 26.0;
-    let at = |col: f64, row: f64| (col * g * 10.0, row * g * 5.0);
+    // Columns 9g apart, rows 5g apart: the main line on row 0, the loop
+    // body above it in its frame, what follows the loop under it.
+    let at = |col: f64, row: f64| (col * g * 9.0, row * g * 5.0);
 
     s.nodes[0].pos = [0.0, g];
     let (x, y) = at(1.0, 0.0);
@@ -62,7 +64,7 @@ pub fn script() -> Script {
     if let Some(n) = s.node_mut(&typ) {
         n.delay_ms = 400.0;
     }
-    let (x, y) = at(4.0, 0.0);
+    let (x, y) = (at(4.0, 0.0).0 + g * 3.0, 0.0);
     let lp = s.add(
         Kind::Loop(Loop {
             count: 5,
@@ -71,7 +73,7 @@ pub fn script() -> Script {
         x,
         y,
     );
-    let (x, y) = at(5.0, -1.0);
+    let (x, y) = (at(5.0, 0.0).0 + g * 3.0, -g * 6.0);
     let key = s.add(
         Kind::Key(Key {
             keys: vec!["w".into()],
@@ -82,7 +84,7 @@ pub fn script() -> Script {
         x,
         y,
     );
-    let (x, y) = at(6.0, -1.0);
+    let (x, y) = (at(6.0, 0.0).0 + g * 3.0, -g * 6.0);
     let set = s.add(
         Kind::SetVar(SetVar {
             var: "laps".into(),
@@ -92,7 +94,7 @@ pub fn script() -> Script {
         x,
         y,
     );
-    let (x, y) = at(5.0, 1.0);
+    let (x, y) = (at(4.0, 0.0).0 + g * 3.0, g * 9.0);
     let iff = s.add(
         Kind::If(If {
             condition: Condition {
@@ -107,7 +109,7 @@ pub fn script() -> Script {
         x,
         y,
     );
-    let (x, y) = at(6.0, 0.6);
+    let (x, y) = (at(5.0, 0.0).0 + g * 3.0, g * 7.0);
     let drag = s.add(
         Kind::Drag(Drag {
             x: 100,
@@ -119,7 +121,7 @@ pub fn script() -> Script {
         x,
         y,
     );
-    let (x, y) = at(6.0, 1.7);
+    let (x, y) = (at(5.0, 0.0).0 + g * 3.0, g * 12.0);
     let goto = s.add(
         Kind::Goto(Goto {
             target: "find play".into(),
@@ -127,8 +129,8 @@ pub fn script() -> Script {
         x,
         y,
     );
-    let (x, y) = at(7.0, 0.6);
-    let end = s.add(Kind::End, x, y + g);
+    let (x, y) = (at(6.0, 0.0).0 + g * 3.0, g * 8.0);
+    let end = s.add(Kind::End, x, y);
 
     s.connect("n1", Port::Out, &detect);
     s.connect(&detect, Port::Out, &click);
@@ -144,15 +146,16 @@ pub fn script() -> Script {
     s.connect(&iff, Port::False, &goto);
     s.connect(&drag, Port::Out, &end);
 
-    let (x, y) = at(4.0, -1.0);
+    // The frame holds the loop and its body with 2g to spare all round,
+    // the body's wire back to the Loop included.
     s.add(
         Kind::Frame(Frame {
             text: "Run five laps\nhold W, count, repeat".into(),
-            w: g * 28.0,
-            h: g * 10.0,
+            w: g * 31.0,
+            h: g * 14.0,
         }),
-        x - g * 2.0,
-        y - g * 3.0,
+        at(4.0, 0.0).0 + g * 0.5,
+        -g * 9.0,
     );
     s.variables
         .insert("laps".into(), macronaut_core::value::Value::Int(0));

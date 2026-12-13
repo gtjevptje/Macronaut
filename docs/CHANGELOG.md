@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-13
+
+- The auto-clicker now starts tucked away for everyone
+- Old example scripts are cleaned up
+
 ## [2.5.3] - 2026-12-13
 
 - Bug fixes and improvements, thanks to your feedback

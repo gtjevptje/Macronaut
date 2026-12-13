@@ -44,7 +44,7 @@ Open **Settings & Stats** with the gear in the title bar. It slides over the win
 
 ## Appearance
 
-- **Theme**: **Graphite** (the default, a tight dark look) and **Ember** (warm charcoal with a copper accent), each with a **Deep** shade (darker) and a **Soft** shade (less contrast). Under them, **Legacy** holds the older **Cosmic** look; it unlocks once you send feedback, and stays open if you used Cosmic before. The whole app restyles instantly.
+- **Theme**: **Graphite** (the default, a tight dark look) and **Ember** (warm charcoal with a copper accent), each with a **Deep** shade (darker) and a **Soft** shade (less contrast). Under them, **Legacy** holds **Legacy Macronaut**, the original look; it unlocks once you send feedback, and stays open if you used it before. The whole app restyles instantly.
 - **Keep Macronaut above other windows**: useful while automating something fullscreen, so you can still see whether a script is running.
 
 ## Updates

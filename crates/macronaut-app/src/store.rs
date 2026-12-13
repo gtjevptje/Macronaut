@@ -100,6 +100,7 @@ pub fn settings_from_app(app: &mut App) {
     .into();
     s.compact_clicker = app.ui.fold.folded;
     s.autoclicker_seen |= app.ui.drawer_open;
+    s.panel_intro_done |= app.ui.drawer_open;
 }
 
 /// Where the window was last: `[x, y, w, h]` in physical pixels, or `None`
@@ -114,6 +115,31 @@ pub fn saved_place(s: &Settings) -> Option<[i32; 4]> {
     ];
     let unset = place[0] == -1 && place[1] == -1;
     (!unset && place[2] > 0 && place[3] > 0).then_some(place)
+}
+
+/// Where the window opens, in the workspace coordinates of
+/// [`saved_place`] and `restore_place` (screen coordinates less the
+/// primary work area's top-left, which a taskbar at the top or left
+/// moves): the saved place while some monitor shows it; otherwise (a
+/// first launch, or a place on a monitor that is gone) centred on the
+/// primary monitor's work area `work` (screen coordinates) at `size`, cut
+/// down to fit it. `None` leaves the window where Windows put it.
+pub fn start_place(
+    saved: Option<[i32; 4]>,
+    on_a_monitor: impl Fn([i32; 4]) -> bool,
+    work: Option<[i32; 4]>,
+    size: Option<[i32; 2]>,
+) -> Option<[i32; 4]> {
+    let [wx, wy, ww, wh] = work.unwrap_or([0, 0, 0, 0]);
+    if let Some(place) = saved.filter(|[x, y, w, h]| on_a_monitor([x + wx, y + wy, *w, *h])) {
+        return Some(place);
+    }
+    if ww <= 0 || wh <= 0 {
+        return None;
+    }
+    let [w, h] = size.filter(|s| s[0] > 0 && s[1] > 0)?;
+    let (w, h) = (w.min(ww), h.min(wh));
+    Some([(ww - w) / 2, (wh - h) / 2, w, h])
 }
 
 /// Keeps the window's place in the settings, to restore at the next start
@@ -150,39 +176,49 @@ pub fn app_from_settings(app: &mut App) {
     } else {
         s.start_stop_hotkey.clone()
     };
-    app.ui.drawer_open = s.last_face == "basic";
+    // The first start of this version, fresh or upgraded, opens with the
+    // panel collapsed and its button shimmering, whatever the file says;
+    // after one open the app remembers how it was left.
+    let intro = !s.panel_intro_done;
+    app.ui.drawer_open = !intro && s.last_face == "basic";
+    let folded = !intro && s.compact_clicker;
     // Closed folded, opened folded: the panel is the auto-clicker drawer,
     // so the hotkey starts the auto-clicker.
-    app.ui.fold = crate::ui::compact::Fold::at_start(s.compact_clicker);
-    if s.compact_clicker {
+    app.ui.fold = crate::ui::compact::Fold::at_start(folded);
+    if folded {
         app.ui.fold.drawer_before = app.ui.drawer_open;
         app.ui.drawer_open = true;
     }
 }
 
-/// Once per copy: the Star Macronaut demo 2.5.0-2.5.2 seeded and opened is
-/// gone from this build, so an untouched copy of it moves to the library's
-/// `_archief` (never deleted; an edited one stays), and when the app would
-/// reopen it, it opens on the empty canvas instead.
-fn put_away_star_demo(app: &mut App, data: &DataDir) {
-    if app.settings.star_demo_archived {
+/// Once per copy: the library keeps the user's own scripts and the two
+/// current starters. Every Star Macronaut and each unedited 2.x starter
+/// moves to the library's `_archief` (never deleted; an edited 2.x starter
+/// stays), Auto-clicker or Idle movement is added back when missing, and
+/// when the app would reopen a moved script it opens on the empty canvas.
+fn retire_old_starters(app: &mut App, data: &DataDir) {
+    if app.settings.old_starters_retired {
         return;
     }
-    app.settings.star_demo_archived = true;
-    let Some((from, to)) = macronaut_core::starters::archive_retired_demo(&data.scripts_dir())
-    else {
-        return;
-    };
-    tracing::info!(to = %to.display(), "the untouched Star Macronaut demo was put away");
+    app.settings.old_starters_retired = true;
+    let dir = data.scripts_dir();
+    let moved = macronaut_core::starters::retire_old_starters(&dir, Some(&backup_dir(data)));
     let key = |p: &str| p.replace('/', "\\").to_lowercase();
-    if key(&app.settings.last_sequence_path) == key(&from.to_string_lossy()) {
-        app.settings.last_sequence_path.clear();
+    for (from, to) in &moved {
+        tracing::info!(to = %to.display(), "a retired starter was put away");
+        if key(&app.settings.last_sequence_path) == key(&from.to_string_lossy()) {
+            app.settings.last_sequence_path.clear();
+        }
+    }
+    let added = macronaut_core::starters::add_missing(&dir);
+    if !added.is_empty() {
+        tracing::info!(?added, "current starters added back");
     }
 }
 
 /// Everything at start-up, in order: settings, the conversion of 2.x
-/// scripts, the starters of an empty library, the retired demo put away
-/// once, the last script, and the recovery question when the last session
+/// scripts, the starters of an empty library, the retired starters put
+/// away once, the last script, and the recovery question when the last session
 /// ended with unsaved work.
 pub fn load(app: &mut App, data: &DataDir) {
     data.ensure();
@@ -201,7 +237,7 @@ pub fn load(app: &mut App, data: &DataDir) {
     let mut seeded = app.settings.starters_seeded;
     macronaut_core::starters::seed_once(&data.scripts_dir(), &mut seeded);
     app.settings.starters_seeded = seeded;
-    put_away_star_demo(app, data);
+    retire_old_starters(app, data);
 
     app.script = Script::blank();
     app.saved = app.script.clone();

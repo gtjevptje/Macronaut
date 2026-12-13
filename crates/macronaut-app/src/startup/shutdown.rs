@@ -80,6 +80,15 @@ pub fn finish(app: &mut App) {
     macronaut_win::seh::disarm();
 }
 
+/// Windows is ending the session (shut down, restart, sign out) and will end
+/// this process as soon as the main window answers `WM_ENDSESSION`, so
+/// [`finish`] never runs. Disarm crash capture here, or the next start
+/// reports the shutdown as a silent crash (Sentry PYTHON-5).
+pub fn session_ended(reporter: &macronaut_shell::crash::session::CrashReporter) {
+    reporter.disarm();
+    macronaut_win::seh::disarm();
+}
+
 /// The canvas into the recovery copy, so the next start offers it back.
 fn write_recovery(app: &App, file: &std::path::Path) {
     let Ok(flow) = serde_json::to_value(&app.script) else {
@@ -170,6 +179,21 @@ mod tests {
             "a plain close asked about unsaved work already"
         );
         finish(&mut app);
+    }
+
+    #[test]
+    fn a_windows_shutdown_leaves_no_phantom_crash_for_the_next_start() {
+        let (_t, app, data) = armed_app("endsession");
+        assert!(session_files(&data) > 0, "armed: a marker is on disk");
+        // Windows ends the process right after WM_ENDSESSION: no finish().
+        session_ended(app.startup.reporter);
+        assert!(!app.startup.reporter.is_armed());
+        assert_eq!(
+            session_files(&data),
+            0,
+            "nothing left to harvest as a crash"
+        );
+        session_ended(app.startup.reporter);
     }
 
     #[test]

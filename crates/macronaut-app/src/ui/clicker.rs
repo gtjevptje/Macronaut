@@ -106,7 +106,7 @@ fn draw_chip(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, alpha: f32) {
     let live = app.run.clicker_busy();
     let radius = sk.n("radius_control");
     let p = ui.painter();
-    let shimmer = !live && !app.settings.autoclicker_seen;
+    let shimmer = !live && !app.settings.panel_intro_done;
     let (fill, border, ink) = if live {
         let g = sk.c("green");
         (kit::fade(g, 0.16 + 0.08 * hov), g, g)
@@ -171,7 +171,8 @@ fn draw_chip(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, alpha: f32) {
 /// The first open of the auto-clicker ends the shimmer for good, written
 /// at once.
 pub fn note_seen(app: &mut App) {
-    if app.ui.drawer_open && !app.settings.autoclicker_seen {
+    if app.ui.drawer_open && !app.settings.panel_intro_done {
+        app.settings.panel_intro_done = true;
         app.settings.autoclicker_seen = true;
         if let Some(d) = app.data.clone() {
             crate::store::flush_settings(app, &d);

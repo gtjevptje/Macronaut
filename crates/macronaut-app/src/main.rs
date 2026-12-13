@@ -223,16 +223,32 @@ fn window(args: WindowArgs, argv: &[std::ffi::OsString]) -> i32 {
                 store::flush_settings(&mut app, &d);
             }
             app.hwnd = own_hwnd(cc);
-            if let (Some(h), Some(place)) = (app.hwnd, store::saved_place(&app.settings)) {
+            if let Some(h) = app.hwnd {
+                use macronaut_win::desktop;
                 // Compact mode keeps the whole window (see `ui::compact`),
-                // so a start folded opens at the same place.
-                macronaut_win::desktop::restore_place(h, place);
+                // so a start folded opens at the same place. A first
+                // launch opens in the middle of the main screen.
+                let size = desktop::window_rect(h).map(|r| [r[2], r[3]]);
+                if let Some(place) = store::start_place(
+                    store::saved_place(&app.settings),
+                    desktop::on_a_monitor,
+                    desktop::primary_work_area(),
+                    size,
+                ) {
+                    desktop::restore_place(h, place);
+                }
             }
             if let Some(f) = facts {
                 let http = Arc::new(macronaut_shell::updater::net::UreqHttp::new(
                     macronaut_shell::version::USER_AGENT,
                 ));
                 app.startup = startup::Startup::live(f, http, &cc.egui_ctx);
+                if let Some(h) = app.hwnd {
+                    let reporter = app.startup.reporter;
+                    macronaut_win::session_end::watch(h, move || {
+                        startup::shutdown::session_ended(reporter);
+                    });
+                }
                 let flag = app.startup.show_requested.clone();
                 let ctx = cc.egui_ctx.clone();
                 macronaut_win::process::listen_for_show(

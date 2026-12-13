@@ -136,6 +136,17 @@ fn editor(app: &mut App, ui: &mut Ui, sk: Skin, a: &layout::Areas) {
     );
     palette::show(app, ui, sk, palette_room);
 
+    if app.shot.is_some() {
+        // A picture frames the script in the canvas the panels leave free.
+        let mut room = a.canvas;
+        if app.ui.drawer_open {
+            room.min.x = room.min.x.max(compact::drawer_rect(sk, a.left).max.x);
+        }
+        if app.ui.runlog_open {
+            room.max.x -= sk.n("runlog_panel_w").min(room.width());
+        }
+        app.canvas.fit_room = Some(room);
+    }
     let mut well = ui.new_child(UiBuilder::new().max_rect(a.canvas));
     app.canvas.modal = app.ui.overlay != Overlay::None || app.ui.feedback.is_some();
     app.canvas.ui(&mut well, &mut app.script, &design, &theme);
@@ -340,7 +351,7 @@ mod tests {
         let mut h = Harness::new();
         // A user who has opened the auto-clicker: its button no longer
         // shimmers (a fresh profile's does, on purpose).
-        h.app.settings.autoclicker_seen = true;
+        h.app.settings.panel_intro_done = true;
         let out = h.settle();
         let delay = out.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
         assert_eq!(
@@ -746,9 +757,13 @@ mod tests {
             crate::demo::script(),
             "t",
         );
+        // Folded, the panel is open (as a fold leaves it), which also ends
+        // the first-start intro.
         a.ui.fold = compact::Fold::at_start(true);
+        a.ui.drawer_open = true;
         crate::store::settings_from_app(&mut a);
         assert!(a.settings.compact_clicker);
+        assert!(a.settings.panel_intro_done);
         a.settings.advanced_x = -1500;
         a.settings.advanced_y = 120;
         let text = a.settings.to_text();
@@ -857,7 +872,7 @@ mod tests {
     fn the_closed_auto_clicker_shimmers_on_a_fresh_profile() {
         let mut h = Harness::new();
         assert!(!h.app.ui.drawer_open);
-        assert!(!h.app.settings.autoclicker_seen);
+        assert!(!h.app.settings.panel_intro_done);
         // Within one cycle it asks for a frame: every frame in the sweep,
         // once at the end of the pause.
         let mut soon = 0;
@@ -874,7 +889,7 @@ mod tests {
         let mut h = Harness::new();
         h.app.ui.drawer_open = true;
         h.settle();
-        assert!(h.app.settings.autoclicker_seen);
+        assert!(h.app.settings.panel_intro_done);
         h.app.ui.drawer_open = false;
         h.settle();
         for _ in 0..60 {

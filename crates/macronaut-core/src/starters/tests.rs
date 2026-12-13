@@ -276,57 +276,237 @@ fn shipped_demo(dir: &Path, i: usize) -> PathBuf {
     p
 }
 
+/// A 2.x starter as the 2.x app wrote it, then converted the way a 2.5
+/// copy's first start does.
+fn converted_old_starter(dir: &Path, name: &str, json: &str) -> PathBuf {
+    let p = dir.join(format!("{name}.json"));
+    fs::write(&p, json).expect("write");
+    let report = crate::library::convert_folder(dir, &dir.join("originals"), 1.0);
+    assert!(report.failed.is_empty(), "{name}: {:?}", report.failed);
+    p
+}
+
 #[test]
-fn an_untouched_demo_of_any_release_is_put_away_not_deleted() {
+fn every_star_macronaut_is_put_away_edited_or_not() {
     for (i, json) in RETIRED_DEMO_SHIPPED.iter().enumerate() {
         let d = TempDir::new("retire");
         let p = shipped_demo(&d.0, i);
-        let (from, to) = archive_retired_demo(&d.0).expect("moved");
-        assert_eq!(from, p);
+        let moved = retire_old_starters(&d.0, None);
+        assert_eq!(moved.len(), 1);
+        assert_eq!(moved[0].0, p);
         assert!(!p.exists(), "gone from the library");
-        assert_eq!(to, d.0.join(ARCHIVE_DIR).join("Star Macronaut.json"));
-        assert_eq!(fs::read_to_string(&to).unwrap(), *json);
+        assert_eq!(
+            moved[0].1,
+            d.0.join(ARCHIVE_DIR).join("Star Macronaut.json")
+        );
+        assert_eq!(fs::read_to_string(&moved[0].1).unwrap(), *json);
         assert!(list(&d.0).is_empty(), "the library no longer lists it");
     }
-}
-
-#[test]
-fn the_same_demo_saved_in_another_layout_is_put_away_too() {
-    let d = TempDir::new("retire-layout");
-    let p = d.0.join(format!("{RETIRED_DEMO}.json"));
-    let s: Script = serde_json::from_str(RETIRED_DEMO_SHIPPED[2]).expect("reads");
-    save_atomic(&p, &s).expect("save");
-    assert!(archive_retired_demo(&d.0).is_some());
-}
-
-#[test]
-fn an_edited_demo_stays_where_it_is() {
+    // Edited, and even one that no longer reads: it goes all the same.
     let d = TempDir::new("retire-edited");
     let p = shipped_demo(&d.0, 2);
     let (mut s, _) = load(&p).expect("reads");
     s.nodes.pop();
     save_atomic(&p, &s).expect("save");
-    assert_eq!(archive_retired_demo(&d.0), None);
-    assert!(p.exists());
-    // A file that does not read is left alone too.
+    assert_eq!(retire_old_starters(&d.0, None).len(), 1);
+    assert!(!p.exists());
     fs::write(&p, "not json").expect("write");
-    assert_eq!(archive_retired_demo(&d.0), None);
-    assert!(p.exists());
+    assert_eq!(retire_old_starters(&d.0, None).len(), 1);
+    assert!(!p.exists());
+    assert_eq!(fs::read_dir(d.0.join(ARCHIVE_DIR)).unwrap().count(), 2);
 }
 
 #[test]
-fn an_older_archived_demo_is_never_overwritten() {
+fn every_unedited_2x_starter_is_put_away() {
+    for (name, json) in OLD_STARTERS {
+        let d = TempDir::new("retire-2x");
+        let p = converted_old_starter(&d.0, name, json);
+        let moved = retire_old_starters(&d.0, None);
+        assert_eq!(moved.len(), 1, "{name}");
+        assert!(!p.exists());
+        assert!(moved[0].1.starts_with(d.0.join(ARCHIVE_DIR)));
+    }
+}
+
+#[test]
+fn an_edited_2x_starter_stays() {
+    for (name, json) in OLD_STARTERS {
+        let d = TempDir::new("retire-2x-edited");
+        let p = converted_old_starter(&d.0, name, json);
+        let (mut s, _) = load(&p).expect("reads");
+        s.nodes.pop();
+        save_atomic(&p, &s).expect("save");
+        assert!(retire_old_starters(&d.0, None).is_empty(), "{name}");
+        assert!(p.exists());
+    }
+}
+
+#[test]
+fn the_current_starters_and_own_scripts_are_never_put_away() {
+    let d = TempDir::new("retire-keep");
+    seed(&d.0);
+    let mut mine = Script::blank();
+    mine.add(
+        Kind::Wait(Wait {
+            ms: 300.0,
+            ..Default::default()
+        }),
+        200.0,
+        0.0,
+    );
+    save_atomic(&d.0.join("Mine.json"), &mine).expect("save");
+    let before = list(&d.0);
+    assert!(retire_old_starters(&d.0, None).is_empty());
+    assert_eq!(list(&d.0), before);
+}
+
+#[test]
+fn an_older_archived_copy_is_never_overwritten() {
     let d = TempDir::new("retire-twice");
     shipped_demo(&d.0, 0);
-    let (_, first) = archive_retired_demo(&d.0).expect("moved");
+    let first = retire_old_starters(&d.0, None).remove(0).1;
     shipped_demo(&d.0, 1);
-    let (_, second) = archive_retired_demo(&d.0).expect("moved");
+    let second = retire_old_starters(&d.0, None).remove(0).1;
     assert_ne!(first, second);
     assert_eq!(fs::read_to_string(&first).unwrap(), RETIRED_DEMO_SHIPPED[0]);
     assert_eq!(
         fs::read_to_string(&second).unwrap(),
         RETIRED_DEMO_SHIPPED[1]
     );
-    // No demo: nothing to do.
-    assert_eq!(archive_retired_demo(&d.0), None);
+    // Nothing left: nothing to do.
+    assert!(retire_old_starters(&d.0, None).is_empty());
+}
+
+#[test]
+fn a_converted_2x_starter_counts_as_unedited_by_its_original() {
+    for (name, json) in OLD_STARTERS {
+        let d = TempDir::new("retire-original");
+        let originals = d.0.join("originals");
+        let p = converted_old_starter(&d.0, name, json);
+        // Today's converter would make something else of it (drift): only
+        // the original and the times say it is untouched.
+        let (mut s, _) = load(&p).expect("reads");
+        s.nodes.pop();
+        save_atomic(&p, &s).expect("save");
+        assert!(retire_old_starters(&d.0, None).is_empty(), "{name}");
+        assert_eq!(
+            retire_old_starters(&d.0, Some(&originals)).len(),
+            1,
+            "{name}"
+        );
+        assert!(!p.exists());
+    }
+}
+
+#[test]
+fn a_converted_starter_saved_later_or_with_another_original_stays() {
+    let (name, json) = OLD_STARTERS[0];
+    // Saved again long after the conversion.
+    let d = TempDir::new("retire-original-late");
+    let originals = d.0.join("originals");
+    let p = converted_old_starter(&d.0, name, json);
+    let (mut s, _) = load(&p).expect("reads");
+    s.nodes.pop();
+    save_atomic(&p, &s).expect("save");
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(&p)
+        .and_then(|f| f.set_modified(later))
+        .expect("touch");
+    assert!(retire_old_starters(&d.0, Some(&originals)).is_empty());
+    // An original that is not a 2.x starter.
+    let d = TempDir::new("retire-original-own");
+    let originals = d.0.join("originals");
+    let own = json.replace("Ten clicks a second", "Five clicks a second");
+    assert_ne!(own, json);
+    let p = converted_old_starter(&d.0, name, &own);
+    assert!(retire_old_starters(&d.0, Some(&originals)).is_empty());
+    assert!(p.exists());
+}
+
+/// The 2.x starters kept only as digests, read from the private
+/// repository's `private/fixtures/2x/` (absent from the public tree, where
+/// this test has nothing to check). File for each entry of
+/// `OLD_STARTERS_HASHED`, in order.
+fn hashed_fixtures() -> Option<Vec<(&'static str, String)>> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../private/fixtures/2x");
+    let files = [
+        "example-watch-the-screen-pro-1.json",
+        "example-watch-the-screen-1.json",
+        "example-watch-the-screen-2.json",
+    ];
+    let mut out = Vec::new();
+    for ((name, _, _), file) in OLD_STARTERS_HASHED.iter().zip(files) {
+        out.push((*name, fs::read_to_string(dir.join(file)).ok()?));
+    }
+    Some(out)
+}
+
+#[test]
+fn the_hashed_2x_starters_match_their_digests() {
+    for (name, text, script) in OLD_STARTERS_HASHED {
+        assert_eq!(text.len(), 64, "{name}");
+        assert_eq!(script.len(), 64, "{name}");
+        assert!(
+            text.bytes()
+                .chain(script.bytes())
+                .all(|b| b.is_ascii_hexdigit())
+        );
+    }
+    let Some(fixtures) = hashed_fixtures() else {
+        return;
+    };
+    for ((name, json), (_, text, script)) in fixtures.iter().zip(OLD_STARTERS_HASHED) {
+        assert_eq!(text_digest(json), text, "{name}: text");
+        let (s, _) = crate::convert::load_any(json, name).expect("reads");
+        assert_eq!(script_digest(&s), script, "{name}: script");
+    }
+}
+
+#[test]
+fn an_unedited_hashed_2x_starter_is_put_away_and_an_edited_one_stays() {
+    let Some(fixtures) = hashed_fixtures() else {
+        return;
+    };
+    for (name, json) in fixtures {
+        let d = TempDir::new("retire-hashed");
+        let p = converted_old_starter(&d.0, name, &json);
+        assert_eq!(retire_old_starters(&d.0, None).len(), 1, "{name}");
+        assert!(!p.exists());
+
+        let d = TempDir::new("retire-hashed-edited");
+        let p = converted_old_starter(&d.0, name, &json);
+        let (mut s, _) = load(&p).expect("reads");
+        s.nodes.pop();
+        save_atomic(&p, &s).expect("save");
+        assert!(retire_old_starters(&d.0, None).is_empty(), "{name}");
+        // Still put away by its 2.x original, written by the converter.
+        assert_eq!(
+            retire_old_starters(&d.0, Some(&d.0.join("originals"))).len(),
+            1,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn script_digest_ignores_the_order_of_free_form_keys() {
+    let mut a = Script::default();
+    a.meta.insert("x".into(), 1.into());
+    a.meta.insert("y".into(), 2.into());
+    let mut b = Script::default();
+    b.meta.insert("y".into(), 2.into());
+    b.meta.insert("x".into(), 1.into());
+    assert_eq!(a, b);
+    assert_eq!(script_digest(&a), script_digest(&b));
+}
+
+#[test]
+#[ignore = "prints the digests for OLD_STARTERS_HASHED"]
+fn print_hashed_digests() {
+    for (name, json) in hashed_fixtures().expect("private fixtures") {
+        let (s, _) = crate::convert::load_any(&json, name).expect("reads");
+        println!("{name}\t{}\t{}", text_digest(&json), script_digest(&s));
+    }
 }
