@@ -205,6 +205,118 @@ fn the_script_opened_last_is_the_one_the_next_launch_reopens() {
 }
 
 #[test]
+fn a_first_launch_starts_with_the_auto_clicker_closed() {
+    let t = TempDir::new("first-launch");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    assert!(
+        !a.ui.drawer_open,
+        "a fresh profile opens with the panel closed"
+    );
+    assert!(!a.ui.fold.active(), "and not folded");
+    // The user's own choice is kept after that.
+    a.ui.drawer_open = true;
+    flush_settings(&mut a, &data);
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(b.ui.drawer_open);
+}
+
+#[test]
+fn a_fresh_profile_starts_the_auto_clicker_on_gerbens_defaults() {
+    let t = TempDir::new("clicker-defaults");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    let c = &a.clicker;
+    assert_eq!(c.interval_ms, 1000, "0 h 0 m 1 s 0 ms");
+    assert!(!c.max_speed);
+    assert_eq!(c.button, "left");
+    assert!(!c.use_fixed, "at the cursor");
+    assert_eq!(c.limit_mode, "infinite", "until stopped");
+    assert_eq!(c.limit_count, 10, "the times field, for when they switch");
+    assert!(c.human_mode);
+    assert_eq!(c.stop_after_secs, 0, "stop after: never");
+    assert_eq!(
+        crate::ui::clicker::pace_text(c),
+        "1 click a second, until stopped"
+    );
+}
+
+#[test]
+fn an_old_profile_keeps_its_own_auto_clicker_values() {
+    let t = TempDir::new("clicker-old");
+    let data = t.data();
+    data.ensure();
+    fs::write(
+        data.settings_file(),
+        r#"{"interval_ms": 250, "max_speed": true, "button": "right",
+            "human_mode": false, "limit_mode": "count", "limit_count": 40}"#,
+    )
+    .unwrap();
+    let mut a = app();
+    load(&mut a, &data);
+    let c = &a.clicker;
+    assert_eq!(
+        (c.interval_ms, c.max_speed, c.button.as_str(), c.human_mode),
+        (250, true, "right", false)
+    );
+    assert_eq!((c.limit_mode.as_str(), c.limit_count), ("count", 40));
+    // A saved default can't be told from a choice: it is kept too.
+    fs::write(data.settings_file(), r#"{"human_mode": false}"#).unwrap();
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(!b.clicker.human_mode);
+}
+
+#[test]
+fn the_auto_clicker_shimmers_until_its_first_open_and_never_again() {
+    let t = TempDir::new("shimmer");
+    let data = t.data();
+    let mut a = app();
+    load(&mut a, &data);
+    assert!(!a.settings.autoclicker_seen, "a fresh profile shimmers");
+    a.data = Some(data.clone());
+    a.ui.drawer_open = true;
+    crate::ui::clicker::note_seen(&mut a);
+    assert!(a.settings.autoclicker_seen);
+    // Written at once, not after the debounce.
+    let on_disk = fs::read_to_string(data.settings_file()).unwrap();
+    assert!(on_disk.contains("\"autoclicker_seen\": true"), "{on_disk}");
+    a.ui.drawer_open = false;
+    flush_settings(&mut a, &data);
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(!b.ui.drawer_open);
+    assert!(b.settings.autoclicker_seen, "gone after a reload");
+}
+
+#[test]
+fn a_user_who_already_used_the_auto_clicker_never_sees_the_shimmer() {
+    for (file, seen) in [
+        (r#"{"last_face": "basic"}"#, true),
+        (
+            r#"{"last_face": "advanced", "compact_clicker": true}"#,
+            true,
+        ),
+        (r#"{"last_face": "advanced"}"#, false),
+        (
+            r#"{"last_face": "basic", "autoclicker_seen": false}"#,
+            false,
+        ),
+    ] {
+        let t = TempDir::new("shimmer-old");
+        let data = t.data();
+        data.ensure();
+        fs::write(data.settings_file(), file).unwrap();
+        let mut a = app();
+        load(&mut a, &data);
+        assert_eq!(a.settings.autoclicker_seen, seen, "{file}");
+    }
+}
+
+#[test]
 fn a_basic_user_finds_the_auto_clicker_drawer_open_and_it_is_remembered() {
     let t = TempDir::new("face");
     let data = t.data();
@@ -355,4 +467,83 @@ fn the_window_place_is_kept_and_read_back() {
     assert_eq!(saved_place(&s), None);
     note_place(&mut s, [10, 10, 0, 500]);
     assert_eq!(saved_place(&s), None);
+}
+
+/// The Star Macronaut demo exactly as 2.5.2 wrote it into a library.
+const STAR_252: &str =
+    include_str!("../../macronaut-core/src/starters/retired/star-macronaut-2.5.2.json");
+
+/// A 2.5.2 profile: the demo in the library and opened last, as its first
+/// launch left it.
+fn profile_252(data: &DataDir, demo: &str) -> PathBuf {
+    data.ensure();
+    fs::create_dir_all(data.scripts_dir()).unwrap();
+    let star = data.scripts_dir().join("Star Macronaut.json");
+    fs::write(&star, demo).unwrap();
+    let last = serde_json::to_string(&star.to_string_lossy()).unwrap();
+    fs::write(
+        data.settings_file(),
+        format!(r#"{{"starters_seeded": true, "last_sequence_path": {last}}}"#),
+    )
+    .unwrap();
+    star
+}
+
+#[test]
+fn an_untouched_star_demo_is_put_away_and_the_canvas_opens_empty() {
+    let t = TempDir::new("star-put-away");
+    let data = t.data();
+    let star = profile_252(&data, STAR_252);
+    let mut a = app();
+    load(&mut a, &data);
+    assert!(!star.exists());
+    let kept = data
+        .scripts_dir()
+        .join("_archief")
+        .join("Star Macronaut.json");
+    assert_eq!(
+        fs::read_to_string(&kept).unwrap(),
+        STAR_252,
+        "moved, not deleted"
+    );
+    assert!(!macronaut_core::library::list(&data.scripts_dir()).contains(&"Star Macronaut".into()));
+    assert_eq!(a.path, None, "opens on the empty canvas");
+    assert_eq!(a.name, UNTITLED);
+    assert!(a.settings.last_sequence_path.is_empty());
+    assert!(a.settings.star_demo_archived);
+}
+
+#[test]
+fn an_edited_star_demo_stays_and_still_opens() {
+    let t = TempDir::new("star-edited");
+    let data = t.data();
+    let mut s: Script = serde_json::from_str(STAR_252).unwrap();
+    s.nodes.pop();
+    let star = profile_252(&data, &serde_json::to_string_pretty(&s).unwrap());
+    let mut a = app();
+    load(&mut a, &data);
+    assert!(star.exists());
+    assert_eq!(a.path.as_deref(), Some(star.as_path()));
+    assert!(a.settings.star_demo_archived, "looked once, never again");
+}
+
+#[test]
+fn a_second_start_does_not_look_again() {
+    let t = TempDir::new("star-once");
+    let data = t.data();
+    profile_252(&data, STAR_252);
+    let mut a = app();
+    load(&mut a, &data);
+    flush_settings(&mut a, &data);
+    // The user puts the demo back (or a copy turns up): it is theirs now.
+    let star = data.scripts_dir().join("Star Macronaut.json");
+    fs::write(&star, STAR_252).unwrap();
+    let mut b = app();
+    load(&mut b, &data);
+    assert!(star.exists());
+    assert!(b.settings.star_demo_archived);
+    let archived = fs::read_dir(data.scripts_dir().join("_archief"))
+        .unwrap()
+        .count();
+    assert_eq!(archived, 1);
 }

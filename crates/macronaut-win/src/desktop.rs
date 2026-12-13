@@ -33,15 +33,18 @@ pub fn family_from_scans(a: Option<u16>, z: Option<u16>, y: Option<u16>) -> Opti
 pub use sys::client_animations;
 #[cfg(windows)]
 pub use sys::{
-    balloon, interception_installed, layout_family, own_window_at, primary_scale, restore_place,
-    window_minimised, window_place,
+    balloon, interception_installed, layout_family, move_window, own_window_at, primary_scale,
+    restore_place, set_window_region, window_minimised, window_place, window_rect, work_area_at,
 };
 
 #[cfg(windows)]
 mod sys {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::Foundation::{HWND, POINT};
-    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
+    use windows::Win32::Graphics::Gdi::{
+        CreateRectRgn, DeleteObject, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST,
+        MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, SetWindowRgn,
+    };
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
     use windows::Win32::UI::Shell::{
@@ -49,8 +52,9 @@ mod sys {
         Shell_NotifyIconW,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GA_ROOT, GetAncestor, GetWindowPlacement, GetWindowThreadProcessId, IsIconic,
-        SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPlacement,
+        GA_ROOT, GetAncestor, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId,
+        IsIconic, SPI_GETCLIENTAREAANIMATION, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPlacement, SetWindowPos,
         SystemParametersInfoW, WINDOWPLACEMENT, WindowFromPoint,
     };
 
@@ -178,6 +182,80 @@ mod sys {
         // SAFETY: `wp` is the window's own placement, read just above, with
         // only its normal rectangle changed.
         unsafe { SetWindowPlacement(HWND(hwnd as *mut _), &wp) }.is_ok()
+    }
+
+    /// The window `hwnd`'s rectangle on the screen now: `[x, y, w, h]` in
+    /// physical pixels of the virtual desktop (negative left of or above the
+    /// main monitor).
+    pub fn window_rect(hwnd: isize) -> Option<[i32; 4]> {
+        let mut r = RECT::default();
+        // SAFETY: `r` is a live, writable RECT; a stale handle is an Err.
+        unsafe { GetWindowRect(HWND(hwnd as *mut _), &mut r) }.ok()?;
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        (w > 0 && h > 0).then_some([r.left, r.top, w, h])
+    }
+
+    /// Moves the window `hwnd` so its top-left is at `(x, y)`, keeping
+    /// its size (so Windows moves what is drawn with it), its z-order and
+    /// the focus. Returns whether Windows took it.
+    pub fn move_window(hwnd: isize, x: i32, y: i32) -> bool {
+        // SAFETY: plain values; a stale handle makes the call fail.
+        unsafe {
+            SetWindowPos(
+                HWND(hwnd as *mut _),
+                None,
+                x,
+                y,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            )
+        }
+        .is_ok()
+    }
+
+    /// Cuts the window `hwnd` down to `[x, y, w, h]` (pixels from its
+    /// top-left corner): outside it nothing shows and clicks go through to
+    /// what is behind. `None` gives the whole window back. The size of the
+    /// window, and so of what it draws on, does not change.
+    pub fn set_window_region(hwnd: isize, rect: Option<[i32; 4]>) -> bool {
+        let region = match rect {
+            Some([x, y, w, h]) => {
+                // SAFETY: plain values; returns a new region or null.
+                let r = unsafe { CreateRectRgn(x, y, x + w, y + h) };
+                if r.is_invalid() {
+                    return false;
+                }
+                Some(r)
+            }
+            None => None,
+        };
+        // SAFETY: on success Windows owns `region`; on failure it is ours
+        // and deleted below. No redraw is forced: the next frame paints.
+        let set = unsafe { SetWindowRgn(HWND(hwnd as *mut _), region, false) };
+        if set == 0
+            && let Some(r) = region
+        {
+            // SAFETY: the region was not taken; it is still ours to free.
+            let _ = unsafe { DeleteObject(r.into()) };
+        }
+        set != 0
+    }
+
+    /// The work area (the monitor without its taskbar) of the monitor
+    /// nearest the point `(x, y)`: `[x, y, w, h]` in physical pixels.
+    pub fn work_area_at(x: i32, y: i32) -> Option<[i32; 4]> {
+        // SAFETY: MonitorFromPoint reads only its arguments; NEAREST
+        // always gives a monitor.
+        let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `info` is live and its size is set.
+        unsafe { GetMonitorInfoW(monitor, &mut info) }.ok().ok()?;
+        let r = info.rcWork;
+        Some([r.left, r.top, r.right - r.left, r.bottom - r.top])
     }
 
     /// `text` into a fixed UTF-16 buffer, cut to fit with its terminating

@@ -8,10 +8,8 @@
 //! then it waits for the next quiet moment, across launches.
 //!
 //! It is painted, never interactive, so it takes no clicks, and it sits in
-//! the canvas's fit padding (`fit_padding`, 40 px) above the nodes. After
-//! the showcase it is the first step of the guide; `clear_hint` waits for
-//! it (maintainer, 8 Dec 2026: "the 'zoom in' should be before that and be a
-//! nice and clear too"), in the same filled pill (`coach`).
+//! the canvas's fit padding (`fit_padding`, 40 px) above the nodes, in the
+//! filled pill of `coach`.
 
 use crate::app::App;
 use crate::canvas::Canvas;
@@ -32,7 +30,6 @@ pub fn due(app: &App) -> bool {
         && Canvas::node_count(&app.script) >= MIN_NODES
         && app.ui.overlay == Overlay::None
         && app.startup.moments.is_empty()
-        && !app.startup.showcase
         && !app.run.busy()
 }
 
@@ -111,9 +108,6 @@ mod tests {
         a.ui.overlay = Overlay::Library;
         assert!(!due(&a), "not over a panel");
         a.ui.overlay = Overlay::None;
-        a.startup.showcase = true;
-        assert!(!due(&a), "not while the showcase runs");
-        a.startup.showcase = false;
         a.script = macronaut_core::script::Script::blank();
         assert!(!due(&a), "not on an empty canvas");
     }

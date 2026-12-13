@@ -824,3 +824,69 @@ fn detect_text_in_the_window_in_front_looks_only_there_and_misses_without_one() 
     assert_eq!(r.run(Kind::DetectText(t)), Ok(true));
     assert_eq!(r.scr.text_finds()[0].1, Some([10, 20, 300, 200]));
 }
+
+#[test]
+fn autoclick_skips_clicks_over_macronaut_and_goes_on_when_the_point_leaves() {
+    let mut r = rig();
+    let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    r.e.share_over_self(over.clone());
+    let progress = Arc::new(Mutex::new(Vec::new()));
+    let p = progress.clone();
+    r.e.on_progress(move |n| p.lock().unwrap().push(n));
+    r.inp.set_pos(Some((7, 8)));
+    // The cursor sits on Macronaut for the first two looks, then leaves.
+    r.scr.push_own_window(true);
+    r.scr.push_own_window(true);
+    assert_eq!(r.run(auto(|a| a.click_limit = 2)), Ok(true));
+    let d = downs_at(&r);
+    assert_eq!(d.len(), 2, "two clicks, none on Macronaut");
+    approx(d[0], 0.2);
+    approx(d[1], 0.3);
+    assert_eq!(r.scr.own_asks()[0], (7, 8), "the cursor's point is checked");
+    assert_eq!(
+        progress.lock().unwrap().last(),
+        Some(&2),
+        "skips are not counted"
+    );
+    assert!(
+        !over.load(std::sync::atomic::Ordering::Relaxed),
+        "cleared at the end"
+    );
+}
+
+#[test]
+fn autoclick_checks_the_picked_spot_and_never_travels_onto_macronaut() {
+    let mut r = rig();
+    r.inp.set_pos(Some((0, 0)));
+    r.scr.push_own_window(true);
+    assert_eq!(
+        r.run(auto(|a| {
+            a.click_limit = 1;
+            a.use_fixed = true;
+            a.fixed_x = 30;
+            a.fixed_y = 20;
+        })),
+        Ok(true)
+    );
+    assert_eq!(r.scr.own_asks()[0], (30, 20));
+    let first_move = r
+        .timed()
+        .into_iter()
+        .find(|(_, c)| matches!(c, Call::Move(..)))
+        .map(|(t, _)| t)
+        .expect("it travels once the spot is free");
+    assert!(first_move >= 0.1 - 1e-9, "no glide while the spot was ours");
+    assert_eq!(downs_at(&r).len(), 1);
+}
+
+#[test]
+fn a_run_stopped_while_over_macronaut_ends_without_clicking() {
+    let mut r = rig();
+    r.inp.set_pos(Some((7, 8)));
+    for _ in 0..100 {
+        r.scr.push_own_window(true);
+    }
+    r.stop_at(0.35);
+    assert_eq!(r.run(auto(|_| {})), Ok(true));
+    assert!(downs_at(&r).is_empty());
+}

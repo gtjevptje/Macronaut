@@ -5,6 +5,7 @@
 use super::Canvas;
 use super::edit::{self, Clip};
 use super::geo::{Geo, NodeShape, shape_of};
+use egui::Pos2;
 use macronaut_core::script::Script;
 use std::collections::BTreeSet;
 
@@ -54,7 +55,22 @@ impl Canvas {
     /// Pastes a block a grid step or two down and right, and selects the
     /// copies; the next palette add follows the last pasted step.
     pub(super) fn paste_clip(&mut self, script: &mut Script, clip: &Clip, geo: &Geo) {
-        let ids = edit::paste(script, clip, geo.d.n("paste_offset") as f64);
+        self.paste_clip_at(script, clip, geo, None);
+    }
+
+    /// [`Self::paste_clip`], with the block's top-left corner on the scene
+    /// point `at` when there is one (Ctrl+V pastes where the pointer is).
+    pub(super) fn paste_clip_at(
+        &mut self,
+        script: &mut Script,
+        clip: &Clip,
+        geo: &Geo,
+        at: Option<Pos2>,
+    ) {
+        let ids = match at {
+            Some(at) => edit::paste_at(script, clip, at, geo.d.n("grid") as f64),
+            None => edit::paste(script, clip, geo.d.n("paste_offset") as f64),
+        };
         if ids.is_empty() {
             return;
         }

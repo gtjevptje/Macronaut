@@ -430,42 +430,6 @@ pub fn to_event(report: &Map<String, Value>, event_id: &str, now: f64) -> Value 
     Value::Object(event)
 }
 
-/// How much of a run log a showcase report carries: its last characters,
-/// where the run went wrong.
-pub const SHOWCASE_LOG_CHARS: usize = 16_000;
-
-/// A showcase run that ended wrong, as a Sentry event: the ending as the
-/// message (one issue per ending) and the run log, with the user's home
-/// path and account name taken out, in `extra`.
-pub fn showcase_event(
-    reason: &str,
-    log: &str,
-    scrubber: &super::scrub::Scrubber,
-    event_id: &str,
-    now: f64,
-) -> Value {
-    let log = scrubber.scrub(log);
-    let n = log.chars().count();
-    let tail: String = log
-        .chars()
-        .skip(n.saturating_sub(SHOWCASE_LOG_CHARS))
-        .collect();
-    json!({
-        "event_id": event_id,
-        "timestamp": now,
-        "platform": "native",
-        "level": "warning",
-        "logger": "macronaut.showcase",
-        "release": crate::version::APP_VERSION,
-        "environment": if cfg!(debug_assertions) { "development" } else { "production" },
-        "sdk": {"name": "macronaut.crashsend", "version": crate::version::APP_VERSION},
-        "message": {"formatted": format!("Star Macronaut: {}", scrubber.scrub(reason))},
-        "fingerprint": ["showcase", scrubber.scrub(reason)],
-        "tags": {"source": "showcase"},
-        "extra": {"run_log": tail},
-    })
-}
-
 /// The envelope: header, item header, payload, each line ending in `\n`.
 pub fn envelope(event: &Value, dsn: &str, now: f64) -> Vec<u8> {
     let payload = event.to_string().into_bytes();
@@ -537,28 +501,6 @@ pub fn send_pending(
         }
     }
     (sent, pending(crash_dir).len())
-}
-
-#[cfg(test)]
-mod showcase_tests {
-    use super::*;
-    use crate::crash::scrub::Scrubber;
-
-    #[test]
-    fn a_showcase_report_carries_the_tail_of_the_log_without_the_user() {
-        let s = Scrubber::new(Some(r"C:\Users\pat".into()), vec!["pat".into()]);
-        let log = format!(r"{}C:\Users\pat\x the end", "a".repeat(20_000));
-        let e = showcase_event("GitHub did not open", &log, &s, "id", 1.0);
-        let tail = e["extra"]["run_log"].as_str().unwrap_or_default();
-        assert_eq!(tail.chars().count(), SHOWCASE_LOG_CHARS);
-        assert!(tail.ends_with(r"%HOME%\x the end"), "{tail}");
-        assert!(!tail.contains("pat"));
-        assert_eq!(
-            e["message"]["formatted"],
-            "Star Macronaut: GitHub did not open"
-        );
-        assert_eq!(e["level"], "warning");
-    }
 }
 
 #[cfg(test)]

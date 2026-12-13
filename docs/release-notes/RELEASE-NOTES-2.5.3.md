@@ -1,0 +1,4 @@
+- Bug fixes and improvements, thanks to your feedback
+- The switch between the auto-clicker and the script builder is now seamless
+- A feedback window
+- A new and improved appearance

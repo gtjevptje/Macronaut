@@ -121,6 +121,10 @@ impl Settings {
     }
 }
 
+/// How often a skipped auto-click looks again when its interval is
+/// shorter (Max speed): over Macronaut, nothing needs a faster answer.
+const OVER_SELF_POLL_S: f64 = 0.05;
+
 type WarnFn = Box<dyn FnMut(&str) + Send>;
 type HeldFn = Box<dyn FnMut(&[(String, String)]) + Send>;
 type ProgressFn = Box<dyn FnMut(u64) + Send>;
@@ -151,6 +155,9 @@ pub struct Engine<I: Input, S: Screen, C: Clock> {
     on_warn: Option<WarnFn>,
     on_held: Option<HeldFn>,
     on_progress: Option<ProgressFn>,
+    /// Set while the auto-clicker skips its clicks because the point is
+    /// over Macronaut itself.
+    over_self: Arc<AtomicBool>,
 }
 
 fn ie(e: InputError) -> String {
@@ -207,6 +214,7 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
             on_warn: None,
             on_held: None,
             on_progress: None,
+            over_self: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -241,6 +249,12 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
     /// a caller holding it before the run starts can stop the run.
     pub fn share_stop(&mut self, flag: Arc<AtomicBool>) {
         self.stop = flag;
+    }
+
+    /// Set `flag` while the auto-clicker skips clicks over Macronaut's own
+    /// windows, so the window can say so.
+    pub fn share_over_self(&mut self, flag: Arc<AtomicBool>) {
+        self.over_self = flag;
     }
 
     /// The flag Stop sets; share it with the hotkey thread.
@@ -1216,6 +1230,18 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
                 }
                 (rx, ry)
             };
+            // Never on Macronaut itself: the user must be able to reach
+            // Stop, the fields and the fold button while it runs. The click
+            // is skipped, not counted, and the run goes on.
+            if self.screen.own_window_at(x, y) {
+                self.over_self.store(true, Ordering::Relaxed);
+                if stop_after > 0.0 && self.clock.now() - t0 >= stop_after {
+                    break;
+                }
+                self.sleep((interval_ms / 1000.0).max(OVER_SELF_POLL_S));
+                continue;
+            }
+            self.over_self.store(false, Ordering::Relaxed);
             if a.use_fixed {
                 let snap = if a.human_mode {
                     Some(2.0 * jitter as f64 + TRAVEL_SNAP_PX)
@@ -1267,6 +1293,7 @@ impl<I: Input, S: Screen, C: Clock> Engine<I, S, C> {
             }
             self.sleep(wait.max(floor));
         }
+        self.over_self.store(false, Ordering::Relaxed);
         self.emit_progress(count);
         Ok(true)
     }

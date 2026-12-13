@@ -17,7 +17,6 @@ doesn't. In any Windows app, without writing code.</p>
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://gtjevptje.github.io/Macronaut/badges/latest.svg"></a>
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="release date" src="https://gtjevptje.github.io/Macronaut/badges/released.svg"></a>
-  <a href="https://github.com/gtjevptje/Macronaut/releases"><img alt="downloads" src="https://gtjevptje.github.io/Macronaut/badges/downloads.svg"></a>
   <img alt="written in Rust" src="https://gtjevptje.github.io/Macronaut/badges/rust.svg">
   <a href="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="licence: GPL-3.0-or-later" src="https://gtjevptje.github.io/Macronaut/badges/licence.svg"></a>

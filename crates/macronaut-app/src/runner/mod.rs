@@ -76,59 +76,6 @@ pub struct Job {
     pub script: Script,
     /// The engine's settings, read once when the run starts.
     pub settings: macronaut_engine::Settings,
-    /// Asked on the run's own thread before its first step, until it says
-    /// yes (or [`READY_GIVE_UP`] passes): the showcase waits there for
-    /// Macronaut's window to be out of the way.
-    pub ready: Option<Ready>,
-    /// Called on the run's own thread once it has ended (its last message
-    /// sent): the showcase brings Macronaut's minimised window back there,
-    /// since a minimised window runs nothing of its own.
-    pub at_end: Option<Hook>,
-}
-
-/// Something a run does on its own thread when it ends.
-#[derive(Clone)]
-pub struct Hook(Arc<dyn Fn() + Send + Sync>);
-
-impl Hook {
-    /// Wraps `f`.
-    pub fn new(f: impl Fn() + Send + Sync + 'static) -> Self {
-        Hook(Arc::new(f))
-    }
-}
-
-impl std::fmt::Debug for Hook {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Hook")
-    }
-}
-
-/// How long a run waits for its [`Job::ready`] before it goes anyway.
-pub const READY_GIVE_UP: std::time::Duration = std::time::Duration::from_secs(3);
-
-/// A check a run waits on before its first step.
-#[derive(Clone)]
-pub struct Ready(Arc<dyn Fn() -> bool + Send + Sync>);
-
-impl Ready {
-    /// Wraps `check`.
-    pub fn new(check: impl Fn() -> bool + Send + Sync + 'static) -> Self {
-        Ready(Arc::new(check))
-    }
-}
-
-impl std::fmt::Debug for Ready {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Ready")
-    }
-}
-
-/// Waits on the run's thread for `ready`, a stop or [`READY_GIVE_UP`].
-fn wait_ready(ready: &Ready, stop: &AtomicBool) {
-    let until = Instant::now() + READY_GIVE_UP;
-    while !(ready.0)() && !stop.load(Ordering::SeqCst) && Instant::now() < until {
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
 }
 
 /// The input, screen and clock one run acts through, and what to call them
@@ -173,6 +120,8 @@ pub struct Controls {
     pub clicks: Arc<AtomicU64>,
     /// Keys pressed and characters typed so far.
     pub keys: Arc<AtomicU64>,
+    /// The auto-clicker is skipping clicks over Macronaut's own windows.
+    pub over_self: Arc<AtomicBool>,
 }
 
 impl Controls {
@@ -183,6 +132,7 @@ impl Controls {
             speed: LiveSpeed::new(speed),
             clicks: Arc::new(AtomicU64::new(0)),
             keys: Arc::new(AtomicU64::new(0)),
+            over_self: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -308,11 +258,7 @@ pub fn spawn<P: Parts>(job: Job, parts: P, controls: Controls) -> std::io::Resul
 }
 
 fn run_thread<P: Parts>(job: Job, parts: P, controls: Controls, tx: Sender<RunMsg>) {
-    if let Some(ready) = &job.ready {
-        wait_ready(ready, &controls.stop);
-    }
     let t0 = Instant::now();
-    let at_end = job.at_end.clone();
     let tx_end = tx.clone();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         run_body(job, parts, controls, tx, t0)
@@ -333,9 +279,6 @@ fn run_thread<P: Parts>(job: Job, parts: P, controls: Controls, tx: Sender<RunMs
         at: since(t0),
         status,
     });
-    if let Some(h) = at_end {
-        (h.0)();
-    }
 }
 
 fn run_body<P: Parts>(
@@ -357,6 +300,7 @@ fn run_body<P: Parts>(
     let mut engine = Engine::new(input, made.screen, made.clock, job.settings);
     engine.share_stop(controls.stop.clone());
     engine.share_speed(controls.speed.clone());
+    engine.share_over_self(controls.over_self.clone());
     let warn_tx = tx.clone();
     engine.on_warn(move |m| {
         let _ = warn_tx.send(RunMsg::Warning {

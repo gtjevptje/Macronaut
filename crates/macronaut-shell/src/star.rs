@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use crate::settings::{Settings, SettingsStore};
-use crate::version::{ISSUES_URL, REPO_URL};
+use crate::version::REPO_URL;
 
 /// Asked from this launch on.
 pub const ASK_FROM_LAUNCH: i64 = 3;
@@ -33,7 +33,7 @@ pub const LATER_LABEL: &str = "No thanks";
 pub enum Choice {
     /// Opens [`REPO_URL`].
     Star,
-    /// Opens [`ISSUES_URL`].
+    /// Opens the app's own Give feedback box (no page).
     Report,
     /// Does nothing.
     NoThanks,
@@ -44,8 +44,7 @@ impl Choice {
     pub fn url(self) -> Option<&'static str> {
         match self {
             Choice::Star => Some(REPO_URL),
-            Choice::Report => Some(ISSUES_URL),
-            Choice::NoThanks => None,
+            Choice::Report | Choice::NoThanks => None,
         }
     }
     /// The button's label.
@@ -161,10 +160,7 @@ mod tests {
             Choice::Star.url(),
             Some("https://github.com/gtjevptje/Macronaut")
         );
-        assert_eq!(
-            Choice::Report.url(),
-            Some("https://github.com/gtjevptje/Macronaut/issues/new/choose")
-        );
+        assert_eq!(Choice::Report.url(), None, "the in-app feedback box");
         assert_eq!(Choice::NoThanks.url(), None);
         assert!(TEXT.contains("only time"));
         for word in ["price", "pro", "paid", "$", "€", "macronaut-releases"] {

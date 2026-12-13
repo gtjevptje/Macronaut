@@ -68,5 +68,5 @@ You can also check the screen inside an **If / Else** (see [the node builder](ad
 ## Tips
 
 - Capture the button in the state you want clicked: dark theme, hover and disabled states look different.
-- Put a Detect inside a **Loop** to keep watching. The library example **Star Macronaut** shows checks like these at every step.
+- Put a Detect inside a **Loop** to keep watching.
 - Slow to find an image that is not there? Set a **Search area**.

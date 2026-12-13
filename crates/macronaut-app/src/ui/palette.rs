@@ -2,8 +2,9 @@
 //! The Add-node palette: "ADD NODE", the nine buttons of 2.3.7 and Set Var
 //! (under Loop, which it counts for), each with
 //! its family's coloured left stripe and a drawn icon in the same colour.
-//! A click adds the step at the centre of the canvas view; a drag drops it
-//! where it is released.
+//! A click adds the step after the selected step (or the one added last);
+//! a drag drops it where it is released, and while it is dragged the step
+//! it will be wired from wears an accent outline.
 
 use crate::app::App;
 use crate::ui::icons::{self, Icon, square_in};
@@ -224,6 +225,19 @@ pub fn drag_and_drop(app: &mut App, ui: &Ui, sk: Skin) {
                 Stroke::new(2.0, kit::fade(sk.c("accent"), 0.7)),
                 StrokeKind::Outside,
             );
+            // The step the new node will be wired from, if any.
+            if let Some(r) = app
+                .canvas
+                .drop_target(&app.script, &kind_for(drag.0), p, &app.design)
+            {
+                let clip = ui.painter().with_clip_rect(view);
+                clip.rect_stroke(
+                    r.expand(3.0),
+                    sk.d.n("node_radius") + 3.0,
+                    Stroke::new(2.5, sk.c("accent")),
+                    StrokeKind::Outside,
+                );
+            }
         }
         let w = sk.n("palette_w");
         let h = sk.n("palette_btn_h");

@@ -60,10 +60,10 @@ pub enum ShotState {
     /// The one-time zoom hint over the default canvas (every other shot
     /// leaves it out).
     ZoomHint,
-    /// The guide's Clear step: Star Macronaut on the canvas after its run.
-    ClearHint,
     /// The Node settings panel.
     NodeSettings,
+    /// The Give feedback box, written in.
+    Feedback,
     /// A canvas state: routes, a node menu, empty, zoomed out, 300 nodes.
     Canvas(crate::canvas::shots::CanvasShot),
     /// A start-up moment: an update, the crash consent, the star question
@@ -126,10 +126,10 @@ impl ShotState {
             "edit-autoclick" => ShotState::Edit(EditShot::AutoClick),
             "node-settings" => ShotState::NodeSettings,
             "zoom-hint" => ShotState::ZoomHint,
-            "clear-hint" => ShotState::ClearHint,
             "clicking" => ShotState::Clicking,
             "run-failed" => ShotState::RunFailed,
             "runlog-full" => ShotState::RunlogFull,
+            "feedback" => ShotState::Feedback,
             "canvas-routes" => ShotState::Canvas(CanvasShot::Routes),
             "canvas-menu-node" => ShotState::Canvas(CanvasShot::MenuNode),
             "canvas-empty" => ShotState::Canvas(CanvasShot::Empty),
@@ -157,7 +157,6 @@ pub fn arm(app: &mut App, path: PathBuf, zoom: Option<f32>, state: ShotState) {
         path,
         frames: 0,
         zoom,
-        focus: None,
         done: Arc::new(AtomicBool::new(false)),
     });
     // The hint belongs to a first look, not to every picture of the app.
@@ -169,17 +168,6 @@ pub fn arm(app: &mut App, path: PathBuf, zoom: Option<f32>, state: ShotState) {
 pub fn apply(app: &mut App, state: ShotState) {
     match state {
         ShotState::Default | ShotState::ZoomHint => {}
-        ShotState::ClearHint => {
-            if let Some((_, star)) = macronaut_core::starters::all()
-                .into_iter()
-                .find(|(n, _)| *n == macronaut_core::starters::STAR_MACRONAUT)
-            {
-                app.script = star;
-                app.saved = app.script.clone();
-                app.name = macronaut_core::starters::STAR_MACRONAUT.into();
-            }
-            crate::ui::clear_hint::arm(app);
-        }
         ShotState::Clicker => app.ui.drawer_open = true,
         ShotState::Library => {
             crate::shot_fixtures::library(app);
@@ -203,6 +191,17 @@ pub fn apply(app: &mut App, state: ShotState) {
             app.open(Overlay::Settings);
         }
         ShotState::Help => app.open(Overlay::Help),
+        ShotState::Feedback => {
+            crate::ui::feedback::open(app);
+            if let Some(b) = &mut app.ui.feedback {
+                b.text =
+                    "The Click node misses on my second monitor when it is set to 150 % scaling."
+                        .into();
+                b.email = "me@example.com".into();
+                b.log = Some("Click: no window in front\n".into());
+                b.skip_capture();
+            }
+        }
         ShotState::ConfirmUnsaved => {
             app.script.add(
                 macronaut_core::script::Kind::Wait(Default::default()),
@@ -334,29 +333,6 @@ pub fn step(app: &mut App, ctx: &egui::Context) {
         app.canvas.pan = centre - view.size() / (2.0 * z);
         app.canvas.run.refollow();
     }
-    if shot.frames == 2
-        && let Some(r) = shot.focus
-    {
-        let view = app.canvas.view_rect();
-        let mut free = view;
-        let d = &app.design;
-        if app.ui.runlog_open {
-            free.max.x -= d.s("runlog_panel_w");
-        }
-        if app.ui.drawer_open {
-            // The drawer hangs over the canvas's left edge from the window's.
-            free.min.x = free.min.x.max(d.s("gap_l") + d.s("clicker_drawer_w"));
-        }
-        let free = free.shrink(d.s("gap_l"));
-        let z = (free.width() / r.width()).min(free.height() / r.height());
-        app.canvas.zoom = z;
-        // Centred across, the top of the frame at the top: what is above
-        // stays out of the picture, the free room goes below.
-        let x = r.center().x - (free.center().x - view.min.x) / z;
-        let y = r.min.y - (free.min.y - view.min.y) / z;
-        app.canvas.pan = egui::vec2(x, y);
-        app.canvas.run.refollow();
-    }
     if shot.frames == SHOT_FRAME {
         let done = shot.done.clone();
         let path = shot.path.clone();
@@ -411,13 +387,13 @@ mod tests {
             "edit-autoclick",
             "node-settings",
             "zoom-hint",
-            "clear-hint",
             "readme-hero",
             "readme-clicker",
             "readme-detect",
             "clicking",
             "run-failed",
             "runlog-full",
+            "feedback",
             "canvas-routes",
             "canvas-menu-node",
             "canvas-empty",
@@ -490,6 +466,7 @@ mod tests {
             ShotState::SettingsAt(Section::Statistics),
             ShotState::StatsEmpty,
             ShotState::Help,
+            ShotState::Feedback,
             ShotState::ConfirmUnsaved,
             ShotState::Edit(EditShot::Click),
             ShotState::Edit(EditShot::DetectImage),

@@ -183,6 +183,10 @@ impl Screen for WinScreen {
     fn bring_to_front(&mut self, title: &str) {
         crate::process::raise_titled(title);
     }
+
+    fn own_window_at(&mut self, x: i32, y: i32) -> bool {
+        crate::process::own_window_at(x, y)
+    }
 }
 
 #[cfg(test)]

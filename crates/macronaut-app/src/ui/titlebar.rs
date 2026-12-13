@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The custom title bar of the frameless window: logo, "Macronaut", the
 //! script's name (click to rename; a dot while unsaved), then Help, the
-//! gear, minimise, maximise and close. Dragging the bar moves the window
-//! and a double-click maximises it.
+//! Feedback button, the gear, minimise, maximise and close. Dragging the
+//! bar moves the window and a double-click maximises it.
 
 use crate::app::App;
 use crate::ui::icons;
@@ -114,7 +114,8 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, maximised: bool) {
     let max_r = slot(bw);
     let min_r = slot(bw);
     let gear_r = slot(sk.n("title_icon_btn_w"));
-    let help_r = slot(sk.n("title_icon_btn_w"));
+    let pill_r = slot(pill_width(ui, sk));
+    feedback_pill(app, ui, sk, pill_r);
     let mut put = |r: Rect, icon: icons::Icon, hover: egui::Color32, tip: &str| {
         let mut child = ui.new_child(UiBuilder::new().max_rect(r));
         // Caption buttons fill the bar's full height, square, as Windows
@@ -129,9 +130,6 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, maximised: bool) {
         );
         kit::tip(b, tip).clicked()
     };
-    if put(help_r, icons::question, sk.c("hover"), "Help") {
-        app.open(Overlay::Help);
-    }
     if put(gear_r, icons::gear, sk.c("hover"), "Settings & Stats") {
         app.open(Overlay::Settings);
     }
@@ -167,6 +165,103 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, maximised: bool) {
     );
     if kit::tip(close, "Quit Macronaut").clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+}
+
+/// The Feedback button's label and tooltip.
+pub const PILL_LABEL: &str = "Feedback";
+/// Its tooltip.
+pub const PILL_TIP: &str = "Give feedback";
+/// How long the pointer must rest on the button before the dot counts as
+/// seen: a mouse passing by does not.
+pub const SEEN_AFTER_S: f64 = 0.4;
+
+/// The slot the Feedback button takes: icon, gap, word and padding.
+fn pill_width(ui: &Ui, sk: Skin) -> f32 {
+    let g = ui.painter().layout_no_wrap(
+        PILL_LABEL.to_string(),
+        sk.font(sk.n("font_title")),
+        egui::Color32::PLACEHOLDER,
+    );
+    sk.n("icon") + sk.n("gap_s") + g.size().x + 2.0 * sk.n("gap_m") + sk.n("gap_s")
+}
+
+/// The one-time dot shows: the button was never noticed.
+pub fn dot_shows(app: &App) -> bool {
+    !app.settings.feedback_seen
+}
+
+/// Counts a hover that lasted [`SEEN_AFTER_S`], or a click, as having seen
+/// the button: the dot goes for good (saved at once, an atomic write).
+/// Returns `true` while it still waits on a hover, so the caller repaints.
+pub fn notice(app: &mut App, hovered: bool, clicked: bool, now: f64) -> bool {
+    if app.settings.feedback_seen {
+        app.ui.feedback_hover_since = None;
+        return false;
+    }
+    let since = if hovered {
+        *app.ui.feedback_hover_since.get_or_insert(now)
+    } else {
+        app.ui.feedback_hover_since = None;
+        now
+    };
+    if clicked || (hovered && now - since >= SEEN_AFTER_S) {
+        app.settings.feedback_seen = true;
+        app.ui.feedback_hover_since = None;
+        if let Some(d) = app.data.clone() {
+            crate::store::flush_settings(app, &d);
+        }
+        return false;
+    }
+    hovered
+}
+
+/// The Feedback button (3e, the maintainer, 13 Dec 2026): a speech bubble and the
+/// word in muted ink, no box at rest; a rounded box and full ink on hover.
+/// A small accent dot rides on it until the user has noticed it once.
+fn feedback_pill(app: &mut App, ui: &mut Ui, sk: Skin, slot: Rect) {
+    let h = sk.n("title_pill_h");
+    let r = Rect::from_center_size(slot.center(), vec2(slot.width() - sk.n("gap_s"), h));
+    let resp = ui
+        .interact(r, ui.scope_id().with("feedback-pill"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let (hov, _) = kit::hover_press(ui, sk, &resp);
+    let p = ui.painter();
+    p.rect_filled(r, sk.n("title_pill_radius"), kit::fade(sk.c("hover"), hov));
+    let ink = kit::mix(sk.c("muted"), sk.c("text"), hov);
+    let s = sk.n("icon");
+    let x = r.min.x + sk.n("gap_m");
+    icons::speech(
+        p,
+        Rect::from_min_size(pos2(x, r.center().y - s / 2.0), vec2(s, s)),
+        ink,
+    );
+    p.text(
+        pos2(x + s + sk.n("gap_s"), r.center().y),
+        Align2::LEFT_CENTER,
+        PILL_LABEL,
+        sk.font(sk.n("font_title")),
+        ink,
+    );
+    if dot_shows(app) {
+        let d = sk.n("title_pill_dot");
+        let c = pos2(r.max.x - d / 2.0 - 1.0, r.min.y + d / 2.0 + 1.0);
+        p.circle(
+            c,
+            d / 2.0,
+            sk.c("accent"),
+            egui::Stroke::new(2.0, sk.c("panel2")),
+        );
+    }
+    let resp = kit::tip(resp, PILL_TIP);
+    let clicked = resp.clicked();
+    let now = ui.input(|i| i.time);
+    if notice(app, resp.hovered(), clicked, now) {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    if clicked {
+        crate::ui::feedback::open(app);
     }
 }
 
@@ -256,6 +351,132 @@ mod tests {
     fn app() -> App {
         let d = crate::theme::Design::load().unwrap();
         App::new(d, macronaut_core::script::Script::blank(), "Farm loop")
+    }
+
+    /// Draws the whole window once offscreen with the pointer at `pos`
+    /// (and a click there when `click`), at window time `t`; returns the
+    /// painted shapes.
+    fn frame(
+        a: &mut App,
+        ctx: &egui::Context,
+        pos: Option<egui::Pos2>,
+        click: bool,
+        t: f64,
+    ) -> Vec<egui::epaint::ClippedShape> {
+        let mut events = Vec::new();
+        if let Some(p) = pos {
+            events.push(egui::Event::PointerMoved(p));
+            if click {
+                for pressed in [true, false] {
+                    events.push(egui::Event::PointerButton {
+                        pos: p,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    });
+                }
+            }
+        } else {
+            events.push(egui::Event::PointerGone);
+        }
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 780.0))),
+            time: Some(t),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| crate::ui::draw(a, ui));
+        out.textures_delta.clear();
+        out.shapes
+    }
+
+    /// Where "Feedback" was painted, and where the gear sits.
+    fn pill_and_gear(shapes: &[egui::epaint::ClippedShape]) -> (Rect, f32) {
+        fn find(s: &egui::Shape, out: &mut Option<Rect>) {
+            match s {
+                egui::Shape::Text(t) if t.galley.job.text == PILL_LABEL => {
+                    *out = Some(t.visual_bounding_rect());
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| find(s, out)),
+                _ => {}
+            }
+        }
+        let mut r = None;
+        for s in shapes {
+            find(&s.shape, &mut r);
+        }
+        let d = crate::theme::Design::load().unwrap();
+        let gear_left = 1280.0 - 3.0 * d.s("title_btn_w") - d.s("title_icon_btn_w");
+        (r.expect("the Feedback button is painted"), gear_left)
+    }
+
+    fn fresh() -> App {
+        let mut a = app();
+        a.settings = macronaut_shell::settings::Settings::default();
+        a
+    }
+
+    #[test]
+    fn the_feedback_button_sits_left_of_the_gear_and_opens_the_box() {
+        let mut a = fresh();
+        let ctx = egui::Context::default();
+        let shapes = frame(&mut a, &ctx, None, false, 0.0);
+        let (pill, gear_left) = pill_and_gear(&shapes);
+        assert!(pill.max.x <= gear_left, "{pill:?} vs gear at {gear_left}");
+        assert!(
+            pill.max.x > gear_left - 120.0,
+            "right beside the gear: {pill:?} vs {gear_left}"
+        );
+        let at = pill.center();
+        frame(&mut a, &ctx, Some(at), false, 0.1);
+        frame(&mut a, &ctx, Some(at), true, 0.15);
+        assert!(a.ui.feedback.is_some(), "the click opened the box");
+        assert!(a.settings.feedback_seen, "a click counts as seen");
+    }
+
+    #[test]
+    fn the_dot_shows_on_a_fresh_profile_and_a_passing_mouse_leaves_it() {
+        let mut a = fresh();
+        assert!(dot_shows(&a));
+        // Existing users' files lack the key: they see it once too.
+        a.settings = macronaut_shell::settings::Settings::from_text(r#"{"theme":"graphite"}"#);
+        assert!(dot_shows(&a));
+        assert!(notice(&mut a, true, false, 10.0), "waiting on the hover");
+        assert!(notice(&mut a, true, false, 10.2), "still waiting at 0.2 s");
+        assert!(dot_shows(&a));
+        // Off again before 0.4 s, twice: passes, not a look.
+        let mut b = fresh();
+        notice(&mut b, true, false, 1.0);
+        notice(&mut b, true, false, 1.3);
+        notice(&mut b, false, false, 1.35);
+        notice(&mut b, true, false, 1.5);
+        assert!(dot_shows(&b), "two short passes are not a look");
+    }
+
+    #[test]
+    fn a_long_hover_or_a_click_takes_the_dot_away_for_good() {
+        let mut a = fresh();
+        notice(&mut a, true, false, 5.0);
+        notice(&mut a, true, false, 5.0 + SEEN_AFTER_S);
+        assert!(!dot_shows(&a), "a hover of 0.4 s is a look");
+        let back = macronaut_shell::settings::Settings::from_text(&a.settings.to_text());
+        assert!(back.feedback_seen, "still gone after a reload");
+
+        let mut b = fresh();
+        notice(&mut b, false, true, 0.0);
+        assert!(!dot_shows(&b), "a click is a look");
+
+        // Saved at once to the data folder.
+        let dir = std::env::temp_dir().join(format!("mn-pill-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let data = macronaut_shell::paths::DataDir::at(dir.clone());
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut c = fresh();
+        c.data = Some(data.clone());
+        notice(&mut c, false, true, 0.0);
+        let on_disk = macronaut_shell::settings::Settings::load(&data.settings_file());
+        assert!(on_disk.feedback_seen);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

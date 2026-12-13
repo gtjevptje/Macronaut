@@ -133,8 +133,16 @@ fn a_237_settings_file_loads_as_it_is_and_round_trips() {
         assert_eq!(back.get(k), Some(v), "{k}");
     }
     // The keys 2.3.7 never wrote are the remaster's welcome, star, zoom
-    // hint, once-per-copy counts and the use question.
-    assert_eq!(back.len(), original.len() + 5);
+    // hint, once-per-copy counts, the use question, the Legacy unlock, the
+    // Feedback button's dot, compact mode, the Auto-clicker shimmer, the
+    // put-away demo and the one-time move to Graphite.
+    assert_eq!(back.len(), original.len() + 11);
+    assert_eq!(back.get("graphite_migrated"), Some(&Value::Bool(true)));
+    assert_eq!(back.get("feedback_seen"), Some(&Value::Bool(false)));
+    assert_eq!(back.get("legacy_unlocked"), Some(&Value::Bool(false)));
+    assert!(back.contains_key("autoclicker_seen"));
+    assert_eq!(back.get("compact_clicker"), Some(&Value::Bool(false)));
+    assert_eq!(back.get("star_demo_archived"), Some(&Value::Bool(false)));
     assert_eq!(back.get("use_asked"), Some(&Value::Bool(false)));
     assert_eq!(back.get("usage_once"), Some(&Value::String(String::new())));
     assert_eq!(back.get("welcome_shown"), Some(&Value::Bool(false)));

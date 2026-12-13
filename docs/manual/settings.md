@@ -44,7 +44,7 @@ Open **Settings & Stats** with the gear in the title bar. It slides over the win
 
 ## Appearance
 
-- **Theme**: three families, **Cosmic** (the default), **Graphite** (a tight dark look) and **Ember** (warm charcoal with a copper accent), each with a **Deep** shade (darker) and a **Soft** shade (less contrast). The whole app restyles instantly.
+- **Theme**: **Graphite** (the default, a tight dark look) and **Ember** (warm charcoal with a copper accent), each with a **Deep** shade (darker) and a **Soft** shade (less contrast). Under them, **Legacy** holds the older **Cosmic** look; it unlocks once you send feedback, and stays open if you used Cosmic before. The whole app restyles instantly.
 - **Keep Macronaut above other windows**: useful while automating something fullscreen, so you can still see whether a script is running.
 
 ## Updates
@@ -66,7 +66,7 @@ See [Privacy](privacy.md).
 
 ## About
 
-**About & legal**: the version and copyright line, **Licence** (the GNU GPL), **Third-party notices**, **Source code** (opens GitHub), **Star on GitHub**, **Report a problem** and **E-mail**.
+**About & legal**: the version and copyright line, **Licence** (the GNU GPL), **Third-party notices**, **Source code** (opens GitHub), **Star on GitHub**, **Report a problem** (opens the feedback box), **E-mail** and **Help** (steps, loops and detection in short; **F1** opens it too).
 
 ## Statistics
 

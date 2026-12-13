@@ -260,6 +260,8 @@ struct ScreenState {
     windows: Vec<String>,
     raised: Vec<String>,
     refuse_raise: bool,
+    own: VecDeque<bool>,
+    own_asks: Vec<(i32, i32)>,
 }
 
 /// Scripted answers: queued results first, then the default.
@@ -321,6 +323,8 @@ impl FakeScreen {
                 windows: Vec::new(),
                 raised: Vec::new(),
                 refuse_raise: false,
+                own: VecDeque::new(),
+                own_asks: Vec::new(),
             })),
         }
     }
@@ -390,6 +394,15 @@ impl FakeScreen {
     /// Which program and window class is in front.
     pub fn set_foreground(&self, w: Option<(&str, &str)>) {
         lock(&self.s).window = w.map(|(p, c)| (p.to_string(), c.to_string()));
+    }
+    /// Queue the answer to the next "is this point over Macronaut?" (then
+    /// no).
+    pub fn push_own_window(&self, over: bool) {
+        lock(&self.s).own.push_back(over);
+    }
+    /// Every point the engine asked about, in order.
+    pub fn own_asks(&self) -> Vec<(i32, i32)> {
+        lock(&self.s).own_asks.clone()
     }
     /// Whether the window in front is maximised.
     pub fn set_maximized(&self, maximized: bool) {
@@ -492,6 +505,11 @@ impl Screen for FakeScreen {
     }
     fn window_titles(&mut self) -> Vec<String> {
         lock(&self.s).windows.clone()
+    }
+    fn own_window_at(&mut self, x: i32, y: i32) -> bool {
+        let mut s = lock(&self.s);
+        s.own_asks.push((x, y));
+        s.own.pop_front().unwrap_or(false)
     }
     fn bring_to_front(&mut self, title: &str) {
         let mut s = lock(&self.s);

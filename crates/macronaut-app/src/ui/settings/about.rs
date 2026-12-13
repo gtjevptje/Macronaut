@@ -10,9 +10,7 @@ use crate::ui::kit::{Button, Skin, Tone};
 use crate::ui::question;
 use egui::{Context, Id, Rect, RichText, Ui, vec2};
 use macronaut_shell::crash::{consent, harvest, send};
-use macronaut_shell::version::{
-    APP_VERSION, CONTACT_EMAIL, CONTACT_MAILTO, ISSUES_URL, REPO_URL, SOURCE_URL,
-};
+use macronaut_shell::version::{APP_VERSION, CONTACT_EMAIL, CONTACT_MAILTO, REPO_URL, SOURCE_URL};
 use std::path::PathBuf;
 
 /// The licence text, compiled in from the repository.
@@ -204,11 +202,11 @@ pub fn about(app: &mut App, ui: &mut Ui, sk: Skin) {
                     open_external(REPO_URL);
                 }
                 if Button::new("Report a problem")
-                    .tooltip("Tell us what broke or what is missing")
+                    .tooltip("Tell the developer privately what broke or what is missing")
                     .show(ui, sk)
                     .clicked()
                 {
-                    open_external(ISSUES_URL);
+                    crate::ui::feedback::open(app);
                 }
                 if Button::new("E-mail")
                     .tooltip(CONTACT_EMAIL)
@@ -216,6 +214,15 @@ pub fn about(app: &mut App, ui: &mut Ui, sk: Skin) {
                     .clicked()
                 {
                     open_external(CONTACT_MAILTO);
+                }
+                // The help dialog lives here until a real tutorial replaces
+                // it (the maintainer, 13 Dec 2026); the title bar no longer has it.
+                if Button::new("Help")
+                    .tooltip("Steps, loops and detection in short")
+                    .show(ui, sk)
+                    .clicked()
+                {
+                    app.open(crate::ui::overlay::Overlay::Help);
                 }
             });
             note(

@@ -56,6 +56,7 @@ pub struct Button<'a> {
     width: Option<f32>,
     tooltip: Option<&'a str>,
     pulse: bool,
+    ink: Option<Color32>,
 }
 
 impl<'a> Button<'a> {
@@ -71,6 +72,7 @@ impl<'a> Button<'a> {
             width: None,
             tooltip: None,
             pulse: false,
+            ink: None,
         }
     }
 
@@ -113,6 +115,13 @@ impl<'a> Button<'a> {
     /// The tooltip shown on hover.
     pub fn tooltip(mut self, text: &'a str) -> Self {
         self.tooltip = Some(text);
+        self
+    }
+
+    /// Text and icon in this colour instead of the tone's own (Record's
+    /// dark ink).
+    pub fn ink(mut self, ink: Color32) -> Self {
+        self.ink = Some(ink);
         self
     }
 
@@ -176,6 +185,7 @@ impl<'a> Button<'a> {
             let (hov, press) = hover_press(ui, sk, &resp);
             let radius = sk.n("radius_control");
             let (fill, border, ink) = colours(sk, self.tone, hov, press);
+            let ink = self.ink.unwrap_or(ink);
             let alpha = if self.enabled {
                 1.0
             } else {

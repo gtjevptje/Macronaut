@@ -50,12 +50,10 @@ pub enum Job {
         /// The counter assets still to fetch.
         assets: Vec<&'static str>,
     },
-    /// Send the log of a showcase run that went wrong, once.
-    ShowcaseReport {
-        /// How it ended.
-        reason: String,
-        /// The run log.
-        log: String,
+    /// Send what the user wrote in the Give feedback box, once.
+    Feedback {
+        /// The text, address and attachments.
+        feedback: macronaut_shell::crash::feedback::Feedback,
         /// Unix time, for the envelope.
         now: f64,
     },
@@ -84,6 +82,8 @@ pub enum Msg {
     Staged(Result<PathBuf, UpdateError>),
     /// The counter assets fetched.
     Counted(Vec<&'static str>),
+    /// The feedback went (`Ok`) or why not, in words for the dialog.
+    FeedbackSent(Result<(), String>),
     /// Crash reports sent and still waiting.
     CrashesSent {
         /// Uploaded now.
@@ -151,12 +151,20 @@ pub fn run_job(
             }
             send(Msg::Counted(counted));
         }
-        Job::ShowcaseReport { reason, log, now } => {
+        Job::Feedback { feedback, now } => {
             let scrubber = macronaut_shell::crash::scrub::Scrubber::from_env();
-            let event = send::showcase_event(reason, log, &scrubber, &send::new_event_id(), *now);
-            if !send::send_event(http, &event, send::SENTRY_DSN, *now) {
-                tracing::info!("the showcase report could not be sent");
-            }
+            let result = macronaut_shell::crash::feedback::send_feedback(
+                http,
+                feedback,
+                &scrubber,
+                send::SENTRY_DSN,
+                *now,
+            )
+            .map_err(|e| {
+                tracing::info!(error = ?e, "feedback could not be sent");
+                e.to_string()
+            });
+            send(Msg::FeedbackSent(result));
         }
         Job::CrashUpload { dir, now } => {
             let (sent, remaining) =
@@ -228,6 +236,31 @@ mod tests {
             &mut |m| out.push(m),
         );
         out
+    }
+
+    #[test]
+    fn feedback_is_sent_once_and_its_answer_reported() {
+        let sentry = "https://o4511846076579840.ingest.de.sentry.io/api/4511846183338064/envelope/";
+        let job = Job::Feedback {
+            feedback: macronaut_shell::crash::feedback::Feedback {
+                message: "hi".into(),
+                ..Default::default()
+            },
+            now: 0.0,
+        };
+        let http = FakeHttp::new();
+        http.on_post(sentry, Ok(200));
+        assert_eq!(run(&job, &http), [Msg::FeedbackSent(Ok(()))]);
+        assert_eq!(http.count(sentry), 1);
+        let http = FakeHttp::new();
+        http.on_post(sentry, Ok(503));
+        let msgs = run(&job, &http);
+        assert!(matches!(&msgs[..], [Msg::FeedbackSent(Err(e))] if e.contains("503")));
+        assert_eq!(
+            http.count(sentry),
+            1,
+            "no retry: the dialog offers Try again"
+        );
     }
 
     #[test]

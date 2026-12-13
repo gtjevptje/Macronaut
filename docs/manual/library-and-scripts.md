@@ -12,7 +12,6 @@ A brand-new library comes with three example scripts that need nothing filled in
 |---|---|
 | **Auto-clicker** | Ten clicks a second, wherever the pointer is. Double-click its step for another speed, a fixed spot or a finish line. |
 | **Idle movement** | Keeps a game from kicking you for being away: every half minute it steps forward and back (W, then S). |
-| **Star Macronaut** | A tour of what a script can do: it opens Macronaut's GitHub page, finds its way by reading the screen and stars it. Every step checks the screen first. |
 
 The examples are written once, into an empty library. If you already had scripts, or deleted an example, press **Add examples** in the library to put back any you do not have. It never overwrites a script with the same name.
 

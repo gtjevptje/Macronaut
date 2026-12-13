@@ -231,36 +231,28 @@ fn a_whole_session_runs_saves_and_quits_in_order_inside_its_folder() {
     s.note("saved");
 
     // The start-up moments: the update check at 4 s, the counter at 6 s,
-    // the crash moment at 8 s (nothing waits). A first launch is welcomed
-    // with the showcase, not asked for a star.
+    // the crash moment at 8 s (nothing waits). A first launch asks nothing:
+    // no welcome, no star question.
     s.frame_at(4.1);
     s.frames_until("the update check", |s| !s.app.startup.flow.busy);
     s.frame_at(6.1);
     s.frames_until("the usage counter", |s| s.app.settings.usage_week.len() > 1);
     s.frame_at(8.1);
     s.frame_at(8.2);
-    assert_eq!(
-        s.app.startup.moments,
-        vec![crate::startup::Moment::Welcome],
-        "only the welcome"
+    assert!(
+        s.app.startup.moments.is_empty(),
+        "{:?}",
+        s.app.startup.moments
     );
-    assert!(s.app.settings.welcome_shown);
-    s.app.startup.moments.clear();
     let urls: Vec<String> = s.http.calls().into_iter().map(|c| c.url).collect();
     let manifest = macronaut_shell::version::UPDATE_MANIFEST_URL.to_string();
-    // The welcome at 1.5 s is counted once. Its fetch and the update check
-    // run on threads of their own, so their order is not fixed.
-    let welcome = usage::count_url(usage::WELCOME_SHOWN);
+    // The update check once; the counter only for the day and the week.
     assert_eq!(
         urls.iter().filter(|u| **u == manifest).count(),
         1,
         "{urls:?}"
     );
-    assert_eq!(
-        urls.iter().filter(|u| **u == welcome).count(),
-        1,
-        "{urls:?}"
-    );
+    assert_eq!(urls.len(), 3, "{urls:?}");
     assert!(urls.contains(&usage::count_url(usage::DAY_ASSET)));
     assert!(urls.contains(&usage::count_url(usage::WEEK_ASSET)));
     s.note("checked");

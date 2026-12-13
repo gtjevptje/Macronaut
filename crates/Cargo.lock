@@ -1104,7 +1104,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "macronaut"
-version = "2.5.2"
+version = "2.5.3"
 dependencies = [
  "eframe",
  "egui",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "macronaut-core"
-version = "2.5.2"
+version = "2.5.3"
 dependencies = [
  "indexmap",
  "serde",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "macronaut-engine"
-version = "2.5.2"
+version = "2.5.3"
 dependencies = [
  "macronaut-core",
  "thiserror 2.0.21",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "macronaut-shell"
-version = "2.5.2"
+version = "2.5.3"
 dependencies = [
  "macronaut-core",
  "serde",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "macronaut-vision"
-version = "2.5.2"
+version = "2.5.3"
 dependencies = [
  "image",
  "macronaut-core",
@@ -1168,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "macronaut-win"
-version = "2.5.2"
+version = "2.5.3"
 dependencies = [
  "macronaut-core",
  "macronaut-engine",

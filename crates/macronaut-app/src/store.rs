@@ -98,16 +98,8 @@ pub fn settings_from_app(app: &mut App) {
         "advanced"
     }
     .into();
-}
-
-/// The examples this copy leaves out: Star Macronaut stars the project on
-/// GitHub, so only a copy from GitHub has it.
-pub fn skipped_starters(app: &App) -> Vec<&'static str> {
-    if app.distributor.stars_on_github() {
-        Vec::new()
-    } else {
-        vec![macronaut_core::starters::STAR_MACRONAUT]
-    }
+    s.compact_clicker = app.ui.fold.folded;
+    s.autoclicker_seen |= app.ui.drawer_open;
 }
 
 /// Where the window was last: `[x, y, w, h]` in physical pixels, or `None`
@@ -159,11 +151,39 @@ pub fn app_from_settings(app: &mut App) {
         s.start_stop_hotkey.clone()
     };
     app.ui.drawer_open = s.last_face == "basic";
+    // Closed folded, opened folded: the panel is the auto-clicker drawer,
+    // so the hotkey starts the auto-clicker.
+    app.ui.fold = crate::ui::compact::Fold::at_start(s.compact_clicker);
+    if s.compact_clicker {
+        app.ui.fold.drawer_before = app.ui.drawer_open;
+        app.ui.drawer_open = true;
+    }
+}
+
+/// Once per copy: the Star Macronaut demo 2.5.0-2.5.2 seeded and opened is
+/// gone from this build, so an untouched copy of it moves to the library's
+/// `_archief` (never deleted; an edited one stays), and when the app would
+/// reopen it, it opens on the empty canvas instead.
+fn put_away_star_demo(app: &mut App, data: &DataDir) {
+    if app.settings.star_demo_archived {
+        return;
+    }
+    app.settings.star_demo_archived = true;
+    let Some((from, to)) = macronaut_core::starters::archive_retired_demo(&data.scripts_dir())
+    else {
+        return;
+    };
+    tracing::info!(to = %to.display(), "the untouched Star Macronaut demo was put away");
+    let key = |p: &str| p.replace('/', "\\").to_lowercase();
+    if key(&app.settings.last_sequence_path) == key(&from.to_string_lossy()) {
+        app.settings.last_sequence_path.clear();
+    }
 }
 
 /// Everything at start-up, in order: settings, the conversion of 2.x
-/// scripts, the starters of an empty library, the last script, and the
-/// recovery question when the last session ended with unsaved work.
+/// scripts, the starters of an empty library, the retired demo put away
+/// once, the last script, and the recovery question when the last session
+/// ended with unsaved work.
 pub fn load(app: &mut App, data: &DataDir) {
     data.ensure();
     app.settings = Settings::load(&data.settings_file());
@@ -179,11 +199,9 @@ pub fn load(app: &mut App, data: &DataDir) {
         app.store.pending_toast = Some(conversion_toast(report.converted.len(), &backup_dir(data)));
     }
     let mut seeded = app.settings.starters_seeded;
-    macronaut_core::starters::seed_once(&data.scripts_dir(), &mut seeded, &skipped_starters(app));
+    macronaut_core::starters::seed_once(&data.scripts_dir(), &mut seeded);
     app.settings.starters_seeded = seeded;
-    if macronaut_core::starters::refresh_star(&data.scripts_dir()) {
-        tracing::info!("the untouched 2.5.0 Star Macronaut was brought up to date");
-    }
+    put_away_star_demo(app, data);
 
     app.script = Script::blank();
     app.saved = app.script.clone();

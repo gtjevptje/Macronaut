@@ -67,8 +67,6 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect) {
         .icon(icons::trash)
         .tooltip("Remove all nodes")
         .show(&mut right, sk);
-    // The guide's Clear step points here (`ui::clear_hint`).
-    app.ui.clear_rect = Some(clear.rect);
     if clear.clicked() && can_clear(app) {
         app.open(Overlay::Confirm(Confirm::clear_script()));
     }

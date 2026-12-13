@@ -84,4 +84,4 @@ Some online games ban automation. Use Macronaut within the rules of whatever you
 
 ## Still stuck
 
-Use **Report a problem** in **Settings & Stats**, **About**. It is made by one person, so replies are not instant.
+Use the **Feedback** button in the title bar, or **Report a problem** in **Settings & Stats**, **About**. It is made by one person, so replies are not instant.

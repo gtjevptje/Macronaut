@@ -57,11 +57,32 @@ pub fn chip_rect(sk: Skin, left: Rect) -> Rect {
     )
 }
 
+/// The id of the drawer's slide.
+fn drawer_id() -> Id {
+    Id::unique("macronaut-clicker")
+}
+
+/// Holds the drawer's slide fully open while compact mode draws the panel
+/// instead, so the drawer is in place (or slides shut) when it ends.
+pub fn hold_open(ctx: &Context) {
+    ctx.animate_bool_with_time(drawer_id().with("open"), true, 0.0);
+}
+
+/// The compact-mode button's tooltip, by whether the window is folded.
+pub fn fold_tip(folded: bool) -> &'static str {
+    if folded {
+        "Show the editor"
+    } else {
+        "Shrink to the auto-clicker"
+    }
+}
+
 /// Draws the chip (when the drawer is not fully over it) and the drawer
 /// (while it is open or sliding).
 pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, left: Rect) {
     let ctx = ui.ctx().clone();
-    let id = Id::unique("macronaut-clicker");
+    note_seen(app);
+    let id = drawer_id();
     let time = sk.n(if app.ui.drawer_open {
         "slide_in_s"
     } else {
@@ -85,6 +106,7 @@ fn draw_chip(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, alpha: f32) {
     let live = app.run.clicker_busy();
     let radius = sk.n("radius_control");
     let p = ui.painter();
+    let shimmer = !live && !app.settings.autoclicker_seen;
     let (fill, border, ink) = if live {
         let g = sk.c("green");
         (kit::fade(g, 0.16 + 0.08 * hov), g, g)
@@ -92,7 +114,11 @@ fn draw_chip(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, alpha: f32) {
         (
             kit::mix(sk.c("panel2"), sk.c("hover"), hov),
             kit::mix(sk.c("border"), sk.c("accent"), hov * sk.n("hover_border")),
-            kit::mix(sk.c("muted"), sk.c("text"), hov),
+            if shimmer {
+                sk.c("text")
+            } else {
+                kit::mix(sk.c("muted"), sk.c("text"), hov)
+            },
         )
     };
     let fill = kit::shade(sk, fill, 0.0, press);
@@ -103,6 +129,9 @@ fn draw_chip(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, alpha: f32) {
         Stroke::new(1.0, kit::fade(border, alpha)),
         StrokeKind::Inside,
     );
+    if shimmer {
+        draw_shimmer(ui, sk, rect, alpha);
+    }
     let icon_px = sk.n("icon");
     let ix = rect.min.x + sk.n("gap_m");
     let ir = square_in(
@@ -137,6 +166,118 @@ fn draw_chip(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect, alpha: f32) {
     if resp.clicked() {
         app.ui.drawer_open = true;
     }
+}
+
+/// The first open of the auto-clicker ends the shimmer for good, written
+/// at once.
+pub fn note_seen(app: &mut App) {
+    if app.ui.drawer_open && !app.settings.autoclicker_seen {
+        app.settings.autoclicker_seen = true;
+        if let Some(d) = app.data.clone() {
+            crate::store::flush_settings(app, &d);
+        }
+    }
+}
+
+/// One shimmer cycle: a pause, then the sweep (card 3 of the 13 Dec
+/// visual, the maintainer's pick).
+const SHIMMER_PAUSE_S: f64 = 2.0;
+const SHIMMER_SWEEP_S: f64 = 0.8;
+/// The band's width, and its peak alpha at the centre.
+const SHIMMER_W: f32 = 40.0;
+const SHIMMER_ALPHA: f32 = 0.45;
+
+/// Where the band is at `time`: 0 (just left of the button) to 1 (just
+/// right of it) while it sweeps, `None` in the pause.
+pub fn shimmer_at(time: f64) -> Option<f32> {
+    let t = time.rem_euclid(SHIMMER_PAUSE_S + SHIMMER_SWEEP_S) - SHIMMER_PAUSE_S;
+    (t >= 0.0).then(|| {
+        let u = (t / SHIMMER_SWEEP_S) as f32;
+        // ease-in-out, as the mock-up's CSS
+        if u < 0.5 {
+            2.0 * u * u
+        } else {
+            1.0 - (-2.0 * u + 2.0).powi(2) / 2.0
+        }
+    })
+}
+
+/// How long until the shimmer needs the next frame: none while it sweeps,
+/// the rest of the pause otherwise.
+pub fn shimmer_wait(time: f64) -> f64 {
+    let t = time.rem_euclid(SHIMMER_PAUSE_S + SHIMMER_SWEEP_S);
+    (SHIMMER_PAUSE_S - t).max(0.0)
+}
+
+/// The band across the chip, clipped to its rounded corners. Asks for
+/// frames only while the window is in front and shown.
+fn draw_shimmer(ui: &Ui, sk: Skin, rect: Rect, alpha: f32) {
+    let ctx = ui.ctx();
+    let (time, away) = ctx.input(|i| {
+        let v = i.viewport();
+        (
+            i.time,
+            v.focused == Some(false) || v.minimized == Some(true),
+        )
+    });
+    if !away {
+        let wait = shimmer_wait(time);
+        if wait > 0.0 {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
+        } else {
+            ctx.request_repaint();
+        }
+    }
+    let Some(u) = shimmer_at(time) else {
+        return;
+    };
+    let accent = sk.c("accent");
+    let peak = kit::fade(accent, SHIMMER_ALPHA * alpha);
+    let slant = 0.18 * rect.height();
+    let travel = rect.width() + SHIMMER_W + 2.0 * slant;
+    let cx0 = rect.min.x - SHIMMER_W / 2.0 - slant + travel * u;
+    let mut mesh = egui::Mesh::default();
+    for (y0, y1) in rows(rect) {
+        let (l, r) = rounded_row(rect, sk.n("radius_control") - 1.0, (y0 + y1) / 2.0);
+        // Leaning like the mock-up's 100° gradient: lower rows sit left.
+        let cx = cx0 + slant * (1.0 - 2.0 * ((y0 + y1) / 2.0 - rect.min.y) / rect.height());
+        for (a, b, fa, fb) in [
+            (cx - SHIMMER_W / 2.0, cx, 0.0, 1.0),
+            (cx, cx + SHIMMER_W / 2.0, 1.0, 0.0),
+        ] {
+            let (ca, cb) = (a.max(l), b.min(r));
+            if cb <= ca {
+                continue;
+            }
+            let at = |x: f32| fa + (fb - fa) * (x - a) / (b - a);
+            let i = mesh.vertices.len() as u32;
+            let col = |f: f32| peak.gamma_multiply(f);
+            mesh.colored_vertex(pos2(ca, y0), col(at(ca)));
+            mesh.colored_vertex(pos2(cb, y0), col(at(cb)));
+            mesh.colored_vertex(pos2(cb, y1), col(at(cb)));
+            mesh.colored_vertex(pos2(ca, y1), col(at(ca)));
+            mesh.add_triangle(i, i + 1, i + 2);
+            mesh.add_triangle(i, i + 2, i + 3);
+        }
+    }
+    ui.painter().add(mesh);
+}
+
+/// The chip cut into one-pixel rows, inside its border.
+fn rows(rect: Rect) -> impl Iterator<Item = (f32, f32)> {
+    let inner = rect.shrink(1.0);
+    let n = inner.height().ceil().max(1.0) as usize;
+    let h = inner.height() / n as f32;
+    (0..n).map(move |k| (inner.min.y + h * k as f32, inner.min.y + h * (k + 1) as f32))
+}
+
+/// The left and right edge of a rounded rectangle at height `y`.
+fn rounded_row(rect: Rect, radius: f32, y: f32) -> (f32, f32) {
+    let inner = rect.shrink(1.0);
+    let r = radius.max(0.0).min(inner.height() / 2.0);
+    let dy = (inner.min.y + r - y).max(y - (inner.max.y - r)).max(0.0);
+    let cut = r - (r * r - dy * dy).max(0.0).sqrt();
+    (inner.min.x + cut, inner.max.x - cut)
 }
 
 /// The drawer, at open progress `t`: grows from the chip up over the
@@ -179,12 +320,22 @@ fn drawer(app: &mut App, ctx: &Context, sk: Skin, id: Id, left: Rect, chip: Rect
         });
 }
 
-/// The drawer's header and the Basic face's controls.
-fn contents(app: &mut App, ui: &mut Ui, sk: Skin) {
+/// The drawer's header and the Basic face's controls. Compact mode draws
+/// the same as the whole window.
+pub fn contents(app: &mut App, ui: &mut Ui, sk: Skin) {
     let live = app.run.clicker_busy();
     let h = sk.n("control_h");
+    let compact = app.ui.fold.active();
     ui.horizontal(|ui| {
         ui.set_height(h);
+        if compact {
+            // No title bar while folded: the header moves the window.
+            let bar = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), h));
+            let grab = ui.interact(bar, Id::unique("macronaut-compact-drag"), Sense::drag());
+            if grab.drag_started() {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+            }
+        }
         let (r, _) = ui.allocate_exact_size(vec2(sk.n("icon_big"), h), Sense::hover());
         let ink = if live { sk.c("green") } else { sk.c("text") };
         icons::cursor(ui.painter(), square_in(r, sk.n("icon_big")), ink);
@@ -199,15 +350,29 @@ fn contents(app: &mut App, ui: &mut Ui, sk: Skin) {
                 .color(ink),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let r = kit::icon_button(ui, sk, icons::chevron_down, vec2(h, h), sk.c("hover"));
-            if kit::tip(r, "Close the auto-clicker (Esc)").clicked() {
-                app.ui.drawer_open = false;
+            if !compact {
+                let r = kit::icon_button(ui, sk, icons::chevron_down, vec2(h, h), sk.c("hover"));
+                app.ui.drawer_close_button = Some(r.rect);
+                if kit::tip(r, "Close the auto-clicker (Esc)").clicked() {
+                    app.ui.drawer_open = false;
+                }
+            }
+            let folded = app.ui.fold.folded;
+            let icon: icons::Icon = if folded {
+                icons::fold_out
+            } else {
+                icons::fold_in
+            };
+            let r = kit::icon_button(ui, sk, icon, vec2(h, h), sk.c("hover"));
+            app.ui.fold_button = Some(r.rect);
+            if kit::tip(r, fold_tip(folded)).clicked() {
+                crate::ui::compact::toggle(app, &ui.ctx().clone());
             }
         });
     });
     ui.add_space(sk.n("gap_xs"));
     let editable = !app.run.clicker_busy();
-    egui::ScrollArea::vertical()
+    let scroll = egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .max_height(ui.available_height() - sk.n("control_h_big") - sk.n("gap_xl") - sk.n("gap_m"))
         .show(ui, |ui| {
@@ -222,6 +387,7 @@ fn contents(app: &mut App, ui: &mut Ui, sk: Skin) {
             );
             options_card(ui, sk, &mut app.clicker, editable);
         });
+    app.ui.clicker_scrolls = scroll.content_size.y > scroll.inner_rect.height() + 0.5;
     run_row(app, ui, sk);
 }
 
@@ -376,10 +542,20 @@ fn options_card(ui: &mut Ui, sk: Skin, s: &mut ClickerSettings, on: bool) {
 
 /// Start and Stop, with the hotkey badge on Start while the drawer is the
 /// thing the hotkey starts.
+/// The line above Start while the auto-clicker skips clicks over the
+/// window itself.
+pub const PAUSED_OVER_SELF: &str = "Paused over Macronaut";
+
 fn run_row(app: &mut App, ui: &mut Ui, sk: Skin) {
-    // What Start will do, in one muted line above it.
+    // What Start will do, in one muted line above it; while clicks are
+    // skipped over Macronaut, that instead.
+    let line = if app.run.paused_over_self() {
+        PAUSED_OVER_SELF.to_string()
+    } else {
+        pace_text(&app.clicker)
+    };
     ui.label(
-        egui::RichText::new(pace_text(&app.clicker))
+        egui::RichText::new(line)
             .font(sk.font(sk.n("font_body")))
             .color(sk.c("muted")),
     );

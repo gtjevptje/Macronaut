@@ -49,7 +49,7 @@ impl Default for ClickerSettings {
             max_speed: false,
             interval_ms: 1000,
             button: "left".into(),
-            human_mode: false,
+            human_mode: true,
             limit_mode: "infinite".into(),
             // The face showed 10 in the repeat field until the user chose a
             // count; the stored 100 was only read in count mode.
@@ -157,10 +157,8 @@ pub struct Run {
     /// A script a launcher key started: the next launch runs it instead of
     /// the open one.
     pub launch_script: Option<Script>,
-    /// What the next launch's thread waits for before its first step.
-    pub launch_ready: Option<crate::runner::Ready>,
-    /// What the next launch's thread does once it has ended.
-    pub launch_at_end: Option<crate::runner::Hook>,
+    /// Set by the run while the auto-clicker skips clicks over Macronaut.
+    pub over_self: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Default for Run {
@@ -173,8 +171,7 @@ impl Default for Run {
             handle: None,
             launch: false,
             launch_script: None,
-            launch_ready: None,
-            launch_at_end: None,
+            over_self: Default::default(),
         }
     }
 }
@@ -186,6 +183,12 @@ impl Run {
             self.state,
             RunState::Countdown { .. } | RunState::Running { .. }
         )
+    }
+
+    /// The auto-clicker runs but skips its clicks: the point is over
+    /// Macronaut itself.
+    pub fn paused_over_self(&self) -> bool {
+        self.clicker_busy() && self.over_self.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Whether the auto-clicker is the thing running or counting down.
@@ -225,8 +228,6 @@ impl Run {
         self.countdown_from = None;
         self.launch = false;
         self.launch_script = None;
-        self.launch_ready = None;
-        self.launch_at_end = None;
         if let Some(h) = &self.handle {
             h.request_stop();
         }
@@ -283,6 +284,19 @@ impl Run {
 pub struct UiState {
     /// The auto-clicker drawer is open.
     pub drawer_open: bool,
+    /// Compact mode: the window folded into the auto-clicker panel.
+    pub fold: crate::ui::compact::Fold,
+    /// Where the auto-clicker header drew the compact-mode button this
+    /// frame (the tests look for it).
+    pub fold_button: Option<egui::Rect>,
+    /// Where compact mode drew the auto-clicker panel this frame (the
+    /// tests check it never moves on screen).
+    pub fold_panel: Option<egui::Rect>,
+    /// Where it drew the close chevron this frame.
+    pub drawer_close_button: Option<egui::Rect>,
+    /// The auto-clicker's controls did not fit and scroll (the compact
+    /// window's height is chosen so they never do).
+    pub clicker_scrolls: bool,
     /// The run log panel is slid out.
     pub runlog_open: bool,
     /// What is open over the window.
@@ -296,11 +310,6 @@ pub struct UiState {
     pub settings_tab: usize,
     /// The one-line messages at the bottom of the canvas.
     pub toasts: Toasts,
-    /// The guide's Clear step is armed: a showcase run ended
-    /// (`ui::clear_hint`).
-    pub clear_hint: bool,
-    /// Where the bottom bar drew Clear this frame, for that step's arrow.
-    pub clear_rect: Option<egui::Rect>,
     /// A "Pick a spot" was asked for; the screen picker takes it from here.
     pub pick_spot_requested: bool,
     /// The Library's list, selection and search.
@@ -319,6 +328,11 @@ pub struct UiState {
     pub editor: crate::ui::editors::Editors,
     /// The opening flourish; off unless `main` arms it.
     pub intro: crate::ui::intro::Intro,
+    /// The open "Give feedback" box.
+    pub feedback: Option<crate::ui::feedback::FeedbackBox>,
+    /// Window time the pointer came onto the title bar's Feedback button,
+    /// while its one-time dot still shows.
+    pub feedback_hover_since: Option<f64>,
 }
 
 /// What `--screenshot` photographs.
@@ -329,9 +343,6 @@ pub struct Shot {
     pub frames: u32,
     /// A zoom to set on the canvas before the picture.
     pub zoom: Option<f32>,
-    /// A scene rectangle to frame, readable, in the part of the canvas the
-    /// run log leaves free (the README pictures).
-    pub focus: Option<egui::Rect>,
     /// Set by the screenshot callback once the file is written.
     pub done: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
@@ -390,7 +401,7 @@ pub struct App {
     /// place is read from it and saved, to come back there next time.
     pub hwnd: Option<isize>,
     /// Who handed this copy out: only a copy from GitHub shows the GitHub
-    /// star prompts and Star Macronaut.
+    /// star prompts.
     pub distributor: macronaut_shell::distributor::Distributor,
     /// The run log and what the last run left behind.
     pub live: crate::runner::Live,
@@ -474,14 +485,7 @@ impl eframe::App for App {
     /// hotkeys and the tray keep working.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::startup::take_show(self, ctx);
-        crate::startup::welcome::hide_for_showcase(self, ctx);
         crate::outside::logic(self, ctx);
-        // The showcase runs with the window minimised, which draws no
-        // frames: its end must bring the window back from here.
-        crate::startup::welcome::after_showcase(self, ctx);
-        if let Some(note) = crate::startup::welcome::take_note(&mut self.startup) {
-            crate::outside::say(self, ctx, note);
-        }
         if let Some(place) = self.hwnd.and_then(macronaut_win::desktop::window_place) {
             crate::store::note_place(&mut self.settings, place);
         }

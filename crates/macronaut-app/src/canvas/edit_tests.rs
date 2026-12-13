@@ -193,13 +193,20 @@ fn a_new_step_follows_a_free_start_then_the_last_added() {
 }
 
 #[test]
-fn chaining_replaces_what_the_first_port_led_to() {
+fn chaining_inserts_between_a_step_and_what_it_led_to() {
     let d = Design::load().unwrap();
     let geo = Geo { d: &d };
     let (mut s, a, b) = chain();
     let c = add_chained(&mut s, wait(), pos2(0.0, 0.0), Some(&a), &geo);
     assert_eq!(s.target(&a, Port::Out), Some(c.as_str()));
-    assert!(!s.wires.iter().any(|w| w.to == b), "the port has one wire");
+    assert_eq!(s.target(&c, Port::Out), Some(b.as_str()));
+    assert_eq!(s.wires.iter().filter(|w| w.to == b).count(), 1);
+    // A loop leads on from Done; an End just takes the port.
+    let l = add_after(&mut s, Kind::Loop(Default::default()), Some(&a), None, &geo);
+    assert_eq!(s.target(&l, Port::Done), Some(c.as_str()));
+    let e = add_after(&mut s, Kind::End, Some(&a), None, &geo);
+    assert_eq!(s.target(&a, Port::Out), Some(e.as_str()));
+    assert!(!s.wires.iter().any(|w| w.to == l));
 }
 
 #[test]

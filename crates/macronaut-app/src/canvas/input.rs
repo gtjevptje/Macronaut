@@ -137,9 +137,12 @@ impl Canvas {
         {
             self.double_click(s, script, geo);
         }
-        let typing = ui.ctx().egui_wants_keyboard_input();
+        // Only a text field being typed in blocks the keys. Any focused
+        // widget counted before, and the canvas itself takes focus on every
+        // press, so after one click Ctrl+C / V / Delete did nothing.
+        let typing = ui.ctx().text_edit_focused();
         if (resp.has_focus() || inside) && !typing && !self.modal {
-            self.keys(ui, &keys, script, geo);
+            self.keys(ui, &keys, over.map(|(_, at)| at), script, geo);
         }
     }
 
@@ -206,6 +209,7 @@ impl Canvas {
                 return;
             }
         }
+        self.last_click = Some(at);
         if ctrl {
             self.gesture = Gesture::Marquee { press: p };
             return;
@@ -430,7 +434,14 @@ impl Canvas {
         }
     }
 
-    fn keys(&mut self, ui: &egui::Ui, keys: &Keys, script: &mut Script, geo: &Geo) {
+    fn keys(
+        &mut self,
+        ui: &egui::Ui,
+        keys: &Keys,
+        pointer: Option<Pos2>,
+        script: &mut Script,
+        geo: &Geo,
+    ) {
         if keys.delete {
             self.delete_selection(script);
         }
@@ -448,7 +459,12 @@ impl Canvas {
         }
         if let Some(text) = &keys.paste {
             match Clip::from_text(text) {
-                Some(clip) => self.paste_clip(script, &clip, geo),
+                Some(clip) => {
+                    // Where the pointer is, else where the canvas was last
+                    // clicked, else a step down and right of the original.
+                    let at = pointer.or(self.last_click);
+                    self.paste_clip_at(script, &clip, geo, at)
+                }
                 None if text.is_empty() => self.paste(script, geo),
                 None => {}
             }

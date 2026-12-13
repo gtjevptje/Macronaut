@@ -23,7 +23,7 @@ Four boxes: **h**, **m**, **s**, **ms** (hours, minutes, seconds, milliseconds).
 
 ## Options
 
-- **Human mode**: jitters the cursor so the movement is not machine-perfect.
+- **Human mode** (on by default): jitters the cursor so the movement is not machine-perfect.
 - **Stop after**: stop after this many seconds. **Never** (0) means no timer.
 
 ## Start and Stop
@@ -35,6 +35,14 @@ Four boxes: **h**, **m**, **s**, **ms** (hours, minutes, seconds, milliseconds).
 ## F8: auto-clicker or script?
 
 **F8** starts the auto-clicker while its panel is open. With the panel closed, F8 plays the script on the canvas instead. Pressing it again stops whatever runs.
+
+## Shrink to the auto-clicker
+
+The button beside the panel's close button shrinks the whole window down to the auto-clicker panel; press it again (**Show the editor**) to get the full window back at its old size. While shrunk, **F8** starts and stops the auto-clicker, and you can drag the panel by its header.
+
+## It never clicks on Macronaut
+
+If the click point is over one of Macronaut's own windows, that click is skipped (and not counted) and the line above **Start** says **Paused over Macronaut** until the point moves off it.
 
 ## Good to know
 

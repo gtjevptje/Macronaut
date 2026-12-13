@@ -251,6 +251,9 @@ pub const SHELL_NUMBERS: &[&str] = &[
     "pulse_alpha_max",
     "slide_offset",
     "clicker_start_share",
+    "compact_h",
+    "fold_glow_s",
+    "fold_glow_alpha",
     "rename_w",
     "confirm_h",
     "library_key_field_w",
@@ -309,6 +312,12 @@ pub const SHELL_NUMBERS: &[&str] = &[
     "startup_viewer_h",
     "startup_star_w",
     "startup_answer_w",
+    "feedback_w",
+    "title_pill_h",
+    "title_pill_radius",
+    "title_pill_dot",
+    "feedback_text_h",
+    "feedback_thumb_h",
     "screen_dim_region",
     "screen_dim_capture",
     "screen_dim_point",
@@ -484,7 +493,7 @@ impl Design {
             default_theme: meta
                 .get("default_theme")
                 .and_then(|v| v.as_str())
-                .unwrap_or("cosmic")
+                .unwrap_or("graphite")
                 .to_string(),
             fixed: colors(&tbl("fixed_colors")),
             family: colors(&tbl("family_colors")),
@@ -680,7 +689,7 @@ mod tests {
     #[test]
     fn the_embedded_design_file_loads() {
         let d = Design::load().unwrap();
-        assert_eq!(d.default_theme, "cosmic");
+        assert_eq!(d.default_theme, "graphite");
         assert_eq!(d.themes.len(), 9);
         assert_eq!(d.n("grid"), 26.0);
         assert_eq!(d.fixed("port_true"), hex("#22c55e"));

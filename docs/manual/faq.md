@@ -80,7 +80,7 @@ It checks by itself (turn it off in Settings) and installs when you press **Inst
 
 ## How do I report a bug?
 
-**Report a problem** in **Settings**, **About**, or the issues page on GitHub. It is a one-person project, so replies are not instant.
+The **Feedback** button in the title bar (or **Report a problem** in **Settings**, **About**) opens a short feedback box; or use the issues page on GitHub. It is a one-person project, so replies are not instant.
 
 ## What licence is it under?
 

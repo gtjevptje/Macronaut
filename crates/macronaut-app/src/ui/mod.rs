@@ -5,10 +5,11 @@
 
 pub mod actions;
 pub mod bottombar;
-pub mod clear_hint;
 pub mod clicker;
 pub mod coach;
+pub mod compact;
 pub mod editors;
+pub mod feedback;
 pub mod help;
 pub mod icons;
 pub mod intro;
@@ -43,19 +44,33 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     let sk = Skin::new(&design, &theme);
     let full = ctx.content_rect();
     let maximised = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+    let a = layout::areas(full, &design);
+
+    // Compact mode (`compact`): the plain editor, only the auto-clicker
+    // panel, or in between while the drawn window closes in around the
+    // panel. The real window keeps its size; around the drawn one it is
+    // see-through.
+    app.ui.fold_button = None;
+    app.ui.drawer_close_button = None;
+    let drawer = compact::drawer_rect(sk, a.left);
+    let folded_panel = Rect::from_min_size(drawer.min, compact::compact_size(sk));
+    let region = compact::region_px(folded_panel, full.min, ctx.pixels_per_point());
+    compact::step(app, &ctx, sk, region);
+    let v = compact::view(&app.ui.fold, sk, full, drawer);
+    app.ui.fold_panel = (!v.plain).then_some(v.panel);
 
     // The window itself: rounded where the platform lets a frameless
     // window be transparent, square when maximised.
-    let radius = if maximised {
+    let radius = if maximised && v.plain {
         0.0
     } else {
         sk.n("window_radius")
     };
     ui.painter().rect(
-        full,
+        v.window,
         radius,
         sk.c("bg"),
-        if maximised {
+        if maximised && v.plain {
             Stroke::NONE
         } else {
             Stroke::new(1.0, sk.c("border"))
@@ -63,7 +78,55 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
         StrokeKind::Inside,
     );
 
-    let a = layout::areas(full, &design);
+    let c = app.ui.fold.canvas;
+    if v.plain {
+        editor(app, ui, sk, &a);
+    } else if !v.rest && c < 1.0 {
+        let mut ed = ui.new_child(UiBuilder::new().max_rect(full));
+        ed.set_clip_rect(v.window.shrink(1.0));
+        compact::fold_editor(&mut ed, c, v.button, |ui| editor(app, ui, sk, &a));
+    }
+    if !v.plain {
+        clicker::hold_open(&ctx);
+        compact::panel(app, &ctx, sk, v.panel, app.ui.fold.window);
+        compact::draw_sparks(app, &ctx, sk, a.canvas, v.button);
+    } else if app.ui.drawer_open {
+        // The glow after an unfold, on the drawer it landed in.
+        compact::glow(app, &ctx, sk, drawer, sk.n("radius_card"));
+    }
+    // The feedback box sits over every overlay: one Escape closes only it.
+    let feedback_escape = app.ui.feedback.is_some() && question::take_escape(&ctx);
+    overlay::show(app, &ctx, sk, a.below_title);
+    crate::startup::frame(app, &ctx, sk, a.below_title);
+    feedback::show(app, &ctx, sk, a.below_title, feedback_escape);
+    crate::outside::show(app, &ctx, sk, a.below_title);
+    if v.plain {
+        app.ui.toasts.show(&ctx, sk, a.canvas);
+        zoom_hint::show(app, &ctx, sk, a.canvas);
+    } else {
+        app.ui.toasts.show(&ctx, sk, v.panel.shrink(sk.n("gap_m")));
+    }
+
+    hotkeys(app, &ctx);
+    if app.run.tick(std::time::Instant::now()) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(200));
+    }
+    crate::runner::pump(app, &ctx);
+    crate::history::on_frame(app, &ctx);
+    app.dirty = app.script != app.saved;
+    crate::store::on_frame(app, &ctx);
+    if !maximised && v.plain {
+        resize_edges(&ctx, sk, full);
+    }
+    intro::show(app, &ctx, sk, full);
+}
+
+/// The editor: title bar, action row, palette, canvas, run log, bottom
+/// bar and the auto-clicker drawer, laid out as `a`.
+fn editor(app: &mut App, ui: &mut Ui, sk: Skin, a: &layout::Areas) {
+    let maximised = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+    let design = app.design.clone();
+    let theme = design.theme(&app.theme).clone();
     titlebar::show(app, ui, sk, a.title, maximised);
     actions::show(app, ui, sk, a.action);
     let chip = clicker::chip_rect(sk, a.left);
@@ -74,35 +137,17 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     palette::show(app, ui, sk, palette_room);
 
     let mut well = ui.new_child(UiBuilder::new().max_rect(a.canvas));
-    app.canvas.modal = app.ui.overlay != Overlay::None;
+    app.canvas.modal = app.ui.overlay != Overlay::None || app.ui.feedback.is_some();
     app.canvas.ui(&mut well, &mut app.script, &design, &theme);
     crate::canvas::requests::serve(app);
     zoom_hint::after_canvas(app);
 
     runlog::show(app, ui, sk, a.runlog_tab, a.canvas);
     bottombar::show(app, ui, sk, a.bottom);
-    clicker::show(app, ui, sk, a.left);
+    if !app.ui.fold.active() {
+        clicker::show(app, ui, sk, a.left);
+    }
     palette::drag_and_drop(app, ui, sk);
-    overlay::show(app, &ctx, sk, a.below_title);
-    crate::startup::frame(app, &ctx, sk, a.below_title);
-    crate::outside::show(app, &ctx, sk, a.below_title);
-    app.ui.toasts.show(&ctx, sk, a.canvas);
-    zoom_hint::show(app, &ctx, sk, a.canvas);
-    clear_hint::show(app, &ctx, sk, a.canvas);
-
-    hotkeys(app, &ctx);
-    if app.run.tick(std::time::Instant::now()) {
-        ctx.request_repaint_after(std::time::Duration::from_millis(200));
-    }
-    crate::runner::pump(app, &ctx);
-    crate::history::on_frame(app, &ctx);
-    app.dirty = app.script != app.saved;
-    clear_hint::after_frame(app);
-    crate::store::on_frame(app, &ctx);
-    if !maximised {
-        resize_edges(&ctx, sk, full);
-    }
-    intro::show(app, &ctx, sk, full);
 }
 
 /// The keys the window answers itself: the Start / Stop hotkey while the
@@ -293,6 +338,9 @@ mod tests {
     #[test]
     fn a_window_at_rest_asks_for_no_repaint() {
         let mut h = Harness::new();
+        // A user who has opened the auto-clicker: its button no longer
+        // shimmers (a fresh profile's does, on purpose).
+        h.app.settings.autoclicker_seen = true;
         let out = h.settle();
         let delay = out.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
         assert_eq!(
@@ -437,6 +485,21 @@ mod tests {
     }
 
     #[test]
+    fn a_palette_drop_is_one_undo_step() {
+        let mut h = Harness::new();
+        let before = h.app.script.clone();
+        let at = h.app.canvas.view_rect().center();
+        let kind = palette::kind_for(0);
+        let (canvas, script, d) = (&mut h.app.canvas, &mut h.app.script, &h.app.design);
+        assert!(canvas.drop_at(script, kind, at, d).is_some());
+        h.settle();
+        assert_eq!(h.app.ui.overlay, Overlay::None, "no editor on a drop");
+        assert_eq!(h.app.script.nodes.len(), before.nodes.len() + 1);
+        h.ctrl(Key::Z);
+        assert_eq!(h.app.script, before, "one Ctrl+Z takes the drop away");
+    }
+
+    #[test]
     fn ctrl_z_leaves_the_script_alone_while_a_text_field_has_focus() {
         let mut h = Harness::new();
         h.delete_node(3);
@@ -499,5 +562,401 @@ mod tests {
         assert!(path.is_file());
         assert_eq!(path, data.scripts_dir().join("test.json"));
         assert_eq!(h.app.ui.toasts.text(), Some("Saved"));
+    }
+
+    /// The compact-mode button, as the header drew it last frame.
+    fn fold_button(h: &Harness) -> Rect {
+        h.app
+            .ui
+            .fold_button
+            .expect("the header drew the fold button")
+    }
+
+    /// The window sizes the frames asked for.
+    fn sizes(out: &egui::FullOutput) -> Vec<egui::Vec2> {
+        out.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                ViewportCommand::InnerSize(s) | ViewportCommand::MinInnerSize(s) => Some(*s),
+                ViewportCommand::OuterPosition(p) => Some(p.to_vec2()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn skin_compact(h: &Harness) -> egui::Vec2 {
+        let design = h.app.design.clone();
+        let theme = design.theme(&h.app.theme).clone();
+        compact::compact_size(Skin::new(&design, &theme))
+    }
+
+    #[test]
+    fn the_fold_button_sits_just_left_of_the_close_chevron() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        let fold = fold_button(&h);
+        let close = h.app.ui.drawer_close_button.expect("the chevron");
+        assert!(fold.max.x <= close.min.x, "{fold:?} {close:?}");
+        assert!(
+            close.min.x - fold.max.x <= 12.0,
+            "next to it: {fold:?} {close:?}"
+        );
+        assert!((fold.center().y - close.center().y).abs() < 0.5, "one row");
+        assert_eq!(fold.size(), close.size());
+        assert_eq!(clicker::fold_tip(false), "Shrink to the auto-clicker");
+        assert_eq!(clicker::fold_tip(true), "Show the editor");
+    }
+
+    #[test]
+    fn the_button_folds_the_window_and_unfolds_it_again() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        let at = fold_button(&h).center();
+        let compact = skin_compact(&h);
+        let drawer = h.app.ui.fold_panel;
+        assert!(drawer.is_none(), "no fold panel in the plain editor");
+        h.frame(vec![Event::PointerMoved(at)]);
+        let press = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        h.frame(vec![press(true)]);
+        h.frame(vec![press(false)]);
+        assert!(h.app.ui.fold.folded);
+        let mut asked = Vec::new();
+        let mut shown = Vec::new();
+        for _ in 0..12 {
+            let out = h.frame(vec![]);
+            asked.extend(sizes(&out));
+            shown.push(h.app.ui.fold.window);
+        }
+        assert!(
+            asked.is_empty(),
+            "the real window is never moved or resized: {asked:?}"
+        );
+        assert!(shown.windows(2).all(|w| w[1] >= w[0]), "{shown:?}");
+        assert!(h.app.ui.fold.at_rest_folded());
+        h.settle();
+        let panel = h.app.ui.fold_panel.expect("the folded panel");
+        assert_eq!(panel.size(), compact, "folded to the panel's size");
+        assert!(
+            h.app.ui.drawer_close_button.is_none(),
+            "no chevron while folded"
+        );
+        assert!(
+            !h.app.ui.clicker_scrolls,
+            "the controls fit the compact window"
+        );
+        assert!(h.app.settings.compact_clicker, "kept in the settings");
+
+        h.click(fold_button(&h).center());
+        assert!(!h.app.ui.fold.folded);
+        assert!(!h.app.ui.fold.active());
+        assert!(
+            h.app.ui.drawer_open,
+            "the drawer was open, so it stays open"
+        );
+        assert!(!h.app.settings.compact_clicker);
+        assert!(h.app.ui.drawer_close_button.is_some(), "the editor is back");
+    }
+
+    #[test]
+    fn the_folded_window_fits_the_panel() {
+        let mut h = Harness::new();
+        let compact = skin_compact(&h);
+        h.app.ui.fold = compact::Fold::at_start(true);
+        h.app.ui.drawer_open = true;
+        let input = |time| RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 780.0))),
+            time: Some(time),
+            ..Default::default()
+        };
+        for i in 0..10 {
+            let app = &mut h.app;
+            let mut out = h.ctx.run_ui(input(f64::from(i) * 0.05), |ui| draw(app, ui));
+            out.textures_delta.clear();
+        }
+        assert!(
+            !h.app.ui.clicker_scrolls,
+            "every control shows without a scroll"
+        );
+        let fold = h.app.ui.fold_button.expect("the unfold button");
+        let panel = h.app.ui.fold_panel.expect("the panel");
+        assert_eq!(panel.size(), compact);
+        assert!(panel.contains_rect(fold));
+    }
+
+    #[test]
+    fn a_second_click_mid_fold_turns_it_back() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = false;
+        h.settle();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        h.app.ui.fold.drawer_before = false;
+        compact::toggle(&mut h.app, &h.ctx);
+        h.app.ui.fold.drawer_before = false;
+        h.frame(vec![]);
+        h.frame(vec![]);
+        let mid = h.app.ui.fold.canvas;
+        assert!(mid > 0.0 && mid < 1.0, "{mid}");
+        compact::toggle(&mut h.app, &h.ctx);
+        let mut shown = vec![mid];
+        for _ in 0..8 {
+            h.frame(vec![]);
+            shown.push(h.app.ui.fold.canvas);
+        }
+        assert!(shown.windows(2).all(|w| w[1] <= w[0]), "{shown:?}");
+        assert!(shown.iter().all(|s| *s < 1.0), "never reached the panel");
+        assert!(!h.app.ui.fold.active());
+        assert!(!h.app.ui.drawer_open, "back as it was: drawer shut");
+    }
+
+    #[test]
+    fn the_hotkey_starts_the_auto_clicker_while_folded() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = false;
+        h.settle();
+        compact::toggle(&mut h.app, &h.ctx);
+        h.settle();
+        assert!(h.app.ui.fold.at_rest_folded());
+        assert_eq!(
+            hotkey_key(&h.app.hotkey),
+            Some(Key::F8),
+            "F8 is still bound"
+        );
+        h.key(Key::F8);
+        assert!(h.app.run.clicker_busy(), "F8 starts the auto-clicker");
+        h.key(Key::F8);
+        assert_eq!(h.app.run.state, RunState::Idle);
+        // The global hook asks the same question.
+        h.app.run.toggle(h.app.ui.drawer_open);
+        assert!(h.app.run.clicker_busy());
+    }
+
+    #[test]
+    fn a_window_closed_folded_opens_folded() {
+        let mut a = App::new(
+            crate::theme::Design::load().unwrap(),
+            crate::demo::script(),
+            "t",
+        );
+        a.ui.fold = compact::Fold::at_start(true);
+        crate::store::settings_from_app(&mut a);
+        assert!(a.settings.compact_clicker);
+        a.settings.advanced_x = -1500;
+        a.settings.advanced_y = 120;
+        let text = a.settings.to_text();
+        let mut b = App::new(
+            crate::theme::Design::load().unwrap(),
+            crate::demo::script(),
+            "t",
+        );
+        b.settings = macronaut_shell::settings::Settings::from_text(&text);
+        crate::store::app_from_settings(&mut b);
+        assert!(b.ui.fold.at_rest_folded());
+        assert!(b.ui.drawer_open, "the hotkey starts the auto-clicker");
+    }
+
+    #[test]
+    fn folding_in_draws_sparks_and_the_panel_glows_at_the_end() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        compact::toggle(&mut h.app, &h.ctx);
+        let t0 = h.app.ui.fold.sparks_from.expect("a fold in sends sparks");
+        let canvas = h.areas().canvas;
+        assert!(
+            !h.app
+                .ui
+                .fold
+                .sparks_at(t0 + 0.1, canvas, pos2(300.0, 120.0))
+                .is_empty()
+        );
+        let mut repaints = 0;
+        for _ in 0..12 {
+            let out = h.frame(vec![]);
+            if out.viewport_output[&egui::ViewportId::ROOT].repaint_delay
+                == std::time::Duration::ZERO
+            {
+                repaints += 1;
+            }
+        }
+        assert!(
+            repaints >= 8,
+            "it keeps painting while it moves: {repaints}"
+        );
+        assert!(h.app.ui.fold.at_rest_folded());
+        assert!(h.app.ui.fold.glow.is_some(), "the glow ran");
+    }
+
+    /// Where the frame moved the window to, if it did.
+    fn moved_to(out: &egui::FullOutput) -> Option<Pos2> {
+        out.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                ViewportCommand::OuterPosition(p) => Some(*p),
+                _ => None,
+            })
+    }
+
+    #[test]
+    fn the_panel_never_moves_on_screen_while_the_window_folds_around_it() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        let drawer = {
+            let design = h.app.design.clone();
+            let theme = design.theme(&h.app.theme).clone();
+            compact::drawer_rect(Skin::new(&design, &theme), h.areas().left)
+        };
+        assert!(
+            drawer.min.y > 80.0,
+            "the panel is low in the window: {drawer:?}"
+        );
+        let at = fold_button(&h).center();
+        h.frame(vec![Event::PointerMoved(at)]);
+        let press = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        h.frame(vec![press(true)]);
+        let mut checked = 0;
+        for i in 0..14 {
+            let out = h.frame(if i == 0 { vec![press(false)] } else { vec![] });
+            // The real window never moves or resizes: nothing can twitch.
+            assert_eq!(moved_to(&out), None, "frame {i} moved the window");
+            assert!(sizes(&out).is_empty(), "frame {i} resized the window");
+            let Some(panel) = h.app.ui.fold_panel else {
+                continue;
+            };
+            checked += 1;
+            assert!(
+                (panel.min - drawer.min).abs().max_elem() <= 1.0,
+                "the panel moved to {:?}",
+                panel.min
+            );
+        }
+        assert!(checked >= 5, "{checked} frames");
+        assert!(h.app.ui.fold.at_rest_folded());
+    }
+
+    fn repaint_in(out: &egui::FullOutput) -> std::time::Duration {
+        out.viewport_output[&egui::ViewportId::ROOT].repaint_delay
+    }
+
+    #[test]
+    fn the_closed_auto_clicker_shimmers_on_a_fresh_profile() {
+        let mut h = Harness::new();
+        assert!(!h.app.ui.drawer_open);
+        assert!(!h.app.settings.autoclicker_seen);
+        // Within one cycle it asks for a frame: every frame in the sweep,
+        // once at the end of the pause.
+        let mut soon = 0;
+        for _ in 0..60 {
+            let out = h.frame(vec![]);
+            assert!(repaint_in(&out).as_secs_f64() <= 2.0 + 1e-6);
+            soon += usize::from(repaint_in(&out).is_zero());
+        }
+        assert!(soon >= 10, "frames during the sweep: {soon}");
+    }
+
+    #[test]
+    fn opening_the_auto_clicker_ends_the_shimmer_and_its_frames() {
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        assert!(h.app.settings.autoclicker_seen);
+        h.app.ui.drawer_open = false;
+        h.settle();
+        for _ in 0..60 {
+            let out = h.frame(vec![]);
+            assert!(
+                repaint_in(&out).as_secs_f64() > 3.0,
+                "a frame asked for at rest: {:?}",
+                repaint_in(&out)
+            );
+        }
+    }
+
+    #[test]
+    fn the_shimmer_asks_for_no_frames_while_the_window_is_away() {
+        let mut h = Harness::new();
+        for _ in 0..60 {
+            h.time += 0.05;
+            let mut input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 780.0))),
+                time: Some(h.time),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .focused = Some(false);
+            let app = &mut h.app;
+            let mut out = h.ctx.run_ui(input, |ui| draw(app, ui));
+            out.textures_delta.clear();
+            assert!(repaint_in(&out).as_secs_f64() > 3.0);
+        }
+    }
+
+    #[test]
+    fn the_shimmer_sweeps_for_0_8_s_after_a_2_s_pause() {
+        use crate::ui::clicker::{shimmer_at, shimmer_wait};
+        assert_eq!(shimmer_at(1.0), None);
+        assert_eq!(shimmer_at(2.0), Some(0.0));
+        assert!((shimmer_at(2.4).unwrap() - 0.5).abs() < 1e-4);
+        assert!(shimmer_at(2.799).unwrap() > 0.99);
+        assert_eq!(shimmer_at(2.8), None, "the next pause");
+        assert!((shimmer_wait(0.5) - 1.5).abs() < 1e-9);
+        assert_eq!(shimmer_wait(2.3), 0.0);
+    }
+
+    fn shows_text(out: &egui::FullOutput, want: &str) -> bool {
+        fn walk(shape: &egui::Shape, want: &str) -> bool {
+            match shape {
+                egui::Shape::Text(t) => t.galley.text() == want,
+                egui::Shape::Vec(v) => v.iter().any(|s| walk(s, want)),
+                _ => false,
+            }
+        }
+        out.shapes.iter().any(|c| walk(&c.shape, want))
+    }
+
+    #[test]
+    fn the_panel_says_when_clicks_pause_over_macronaut_and_clears_after() {
+        use crate::ui::clicker::PAUSED_OVER_SELF;
+        let mut h = Harness::new();
+        h.app.ui.drawer_open = true;
+        h.settle();
+        h.app.run.target = crate::app::RunTarget::Clicker;
+        h.app.run.state = RunState::Running {
+            clicks: 0,
+            started: std::time::Instant::now(),
+        };
+        let out = h.frame(vec![]);
+        assert!(!shows_text(&out, PAUSED_OVER_SELF));
+        h.app
+            .run
+            .over_self
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let out = h.frame(vec![]);
+        assert!(shows_text(&out, PAUSED_OVER_SELF), "the hint shows");
+        h.app
+            .run
+            .over_self
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        let out = h.frame(vec![]);
+        assert!(!shows_text(&out, PAUSED_OVER_SELF), "and clears");
+        assert!(shows_text(&out, "1 click a second, until stopped"));
     }
 }

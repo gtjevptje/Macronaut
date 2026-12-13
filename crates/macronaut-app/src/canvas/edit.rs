@@ -4,7 +4,7 @@
 //! node goes. The gestures and menus call these; tests call them directly.
 
 use super::geo::{Geo, snap};
-use egui::{Pos2, Rect};
+use egui::{Pos2, Rect, Vec2};
 use macronaut_core::script::{Condition, Frame, If, Kind, Node, Port, Script, Test, Wire};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -34,6 +34,13 @@ impl Clip {
             "wires": self.wires,
         });
         value.to_string()
+    }
+
+    /// The top-left corner of the block's steps (Start never pastes).
+    pub fn origin(&self) -> Option<[f64; 2]> {
+        let mut steps = self.nodes.iter().filter(|n| !matches!(n.kind, Kind::Start));
+        let first = steps.next()?.pos;
+        Some(steps.fold(first, |m, n| [m[0].min(n.pos[0]), m[1].min(n.pos[1])]))
     }
 
     /// A block read back from clipboard text; `None` for any other text.
@@ -196,6 +203,24 @@ pub fn copy_name(script: &Script, base: &str) -> String {
 /// Add a copied block, moved by `offset`; returns the new ids in order. A
 /// Go to inside the block that pointed at a renamed copy follows it.
 pub fn paste(script: &mut Script, clip: &Clip, offset: f64) -> Vec<String> {
+    paste_by(script, clip, [offset, offset])
+}
+
+/// Paste a block with its top-left corner on `at`, snapped to the grid, and
+/// return the new ids. A block with no steps pastes nothing.
+pub fn paste_at(script: &mut Script, clip: &Clip, at: Pos2, grid: f64) -> Vec<String> {
+    let Some(min) = clip.origin() else {
+        return Vec::new();
+    };
+    let by = [
+        snap(at.x as f64, grid) - min[0],
+        snap(at.y as f64, grid) - min[1],
+    ];
+    paste_by(script, clip, by)
+}
+
+/// Paste a block moved by `by`, returning the new ids.
+pub fn paste_by(script: &mut Script, clip: &Clip, by: [f64; 2]) -> Vec<String> {
     let mut remap: HashMap<String, String> = HashMap::new();
     let mut renamed: HashMap<String, String> = HashMap::new();
     let mut new_ids = Vec::new();
@@ -212,7 +237,7 @@ pub fn paste(script: &mut Script, clip: &Clip, offset: f64) -> Vec<String> {
             n.name = name;
         }
         n.id = id.clone();
-        n.pos = [n.pos[0] + offset, n.pos[1] + offset];
+        n.pos = [n.pos[0] + by[0], n.pos[1] + by[1]];
         script.nodes.push(n);
         new_ids.push(id);
     }
@@ -265,11 +290,9 @@ pub fn set_tint(script: &mut Script, ids: &BTreeSet<String>, hex: Option<&str>) 
     }
 }
 
-/// Add a node the way the palette and the canvas menu do: after the node
-/// added last (else after Start while Start leads nowhere), one column to
-/// its right, centred on it and wired from its first port, which replaces
-/// what that port led to; with nothing to follow, centred on `at`.
-/// Returns the new id.
+/// Add a node the way a palette click does: after the node added last
+/// (else after Start while Start leads nowhere), see [`add_after`]; with
+/// nothing to follow, centred on `at`. Returns the new id.
 pub fn add_chained(
     script: &mut Script,
     kind: Kind,
@@ -277,8 +300,6 @@ pub fn add_chained(
     last_added: Option<&str>,
     geo: &Geo,
 ) -> String {
-    let d = geo.d;
-    let grid = d.n("grid") as f64;
     let prev = last_added
         .and_then(|id| script.node(id))
         .or_else(|| {
@@ -288,20 +309,79 @@ pub fn add_chained(
                 .find(|n| matches!(n.kind, Kind::Start))
                 .filter(|s| script.target(&s.id, Port::Out).is_none())
         })
+        .map(|n| n.id.clone());
+    match prev {
+        Some(prev) => add_after(script, kind, Some(&prev), None, geo),
+        None => add_after(script, kind, None, Some(at), geo),
+    }
+}
+
+/// Add a node after `after`, wired from its first port. When that port
+/// already led somewhere, the new node goes in between: it leads on to
+/// the old next step (from Done for a loop, else its first port; a node
+/// that cannot lead on just takes the port). With `at` the node is
+/// centred on that scene point; without, it goes one column right of
+/// `after`, centred on it, moved down past any node already there.
+/// Returns the new id.
+pub fn add_after(
+    script: &mut Script,
+    kind: Kind,
+    after: Option<&str>,
+    at: Option<Pos2>,
+    geo: &Geo,
+) -> String {
+    let d = geo.d;
+    let grid = d.n("grid") as f64;
+    let prev = after
+        .and_then(|id| script.node(id))
         .map(|n| (n.id.clone(), geo.rect(n), n.kind.ports().first().copied()));
     let size = geo.size(&Node::new("", kind.clone(), 0.0, 0.0));
-    let (x, y) = match &prev {
-        Some((_, r, _)) => (
-            r.left() + d.n("node_w") + d.n("auto_place_dx"),
-            r.center().y - size.y / 2.0,
+    let min = match (at, &prev) {
+        (Some(p), _) => p - size / 2.0,
+        (None, Some((_, r, _))) => free_slot(
+            script,
+            Pos2::new(
+                r.left() + d.n("node_w") + d.n("auto_place_dx"),
+                r.center().y - size.y / 2.0,
+            ),
+            size,
+            geo,
         ),
-        None => (at.x - size.x / 2.0, at.y - size.y / 2.0),
+        (None, None) => Pos2::ZERO,
     };
-    let id = script.add(kind, snap(x as f64, grid), snap(y as f64, grid));
+    let onward = if kind.ports().contains(&Port::Done) {
+        Some(Port::Done)
+    } else {
+        kind.ports().first().copied()
+    };
+    let id = script.add(kind, snap(min.x as f64, grid), snap(min.y as f64, grid));
     if let Some((prev, _, Some(port))) = prev {
+        let old = script.target(&prev, port).map(String::from);
         script.connect(&prev, port, &id);
+        if let (Some(old), Some(onward)) = (old, onward) {
+            script.connect(&id, onward, &old);
+        }
     }
     id
+}
+
+/// `min`, moved down a row at a time until a node of `size` there touches
+/// no other step.
+fn free_slot(script: &Script, min: Pos2, size: Vec2, geo: &Geo) -> Pos2 {
+    let step = size.y + 2.0 * geo.d.n("grid");
+    let mut r = Rect::from_min_size(min, size);
+    for _ in 0..50 {
+        let taken = script
+            .nodes
+            .iter()
+            .filter(|n| !matches!(n.kind, Kind::Frame(_)))
+            .any(|n| geo.rect(n).intersects(r));
+        if !taken {
+            break;
+        }
+        r = r.translate(Vec2::new(0.0, step));
+    }
+    r.min
 }
 
 /// A new comment box with its top-left at `at`, snapped.

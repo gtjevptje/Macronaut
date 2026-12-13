@@ -121,6 +121,21 @@ pub struct Capture {
     chord: Vec<String>,
     down: Vec<String>,
     mods: [bool; 3],
+    /// The clipboard keys the last poll saw down.
+    polled: Vec<&'static str>,
+}
+
+/// The keys egui-winit turns into clipboard events (with Ctrl).
+pub const CLIP_KEYS: [&str; 3] = ["c", "x", "v"];
+
+/// The clipboard keys the keyboard has physically down right now.
+pub fn clip_keys_down() -> Vec<&'static str> {
+    CLIP_KEYS
+        .into_iter()
+        .filter(|k| {
+            macronaut_win::win_os::key_down(u16::from(k.as_bytes()[0].to_ascii_uppercase()))
+        })
+        .collect()
 }
 
 impl Capture {
@@ -154,7 +169,22 @@ impl Capture {
 
     /// Feeds one frame of input: its events and the modifiers held at the
     /// end of it. Returns how the capture ended, if it did.
+    #[cfg(test)]
     pub fn feed(&mut self, events: &[Event], now: Modifiers) -> Option<CaptureEnd> {
+        self.feed_polled(events, now, &[])
+    }
+
+    /// [`Self::feed`], plus the clipboard keys ("c", "x", "v") the keyboard
+    /// reports as physically down. egui-winit turns Ctrl+C/X/V into
+    /// clipboard events and drops the key event; a Ctrl+V with nothing
+    /// pasteable on the clipboard then produces no event at all, so the
+    /// held state is the only trace of the V.
+    pub fn feed_polled(
+        &mut self,
+        events: &[Event],
+        now: Modifiers,
+        clip_down: &[&str],
+    ) -> Option<CaptureEnd> {
         if !self.armed {
             return None;
         }
@@ -169,6 +199,23 @@ impl Capture {
             }
         }
         self.mods = held;
+        // Ctrl+C/X/V with nothing to copy or paste leave no event: follow
+        // the physical key while Ctrl is down.
+        if now.ctrl || now.command {
+            for name in CLIP_KEYS {
+                let down = clip_down.contains(&name);
+                if down && !self.polled.contains(&name) {
+                    self.press(name.to_string());
+                }
+                if !down {
+                    self.down.retain(|d| d != name);
+                }
+            }
+        }
+        self.polled = CLIP_KEYS
+            .into_iter()
+            .filter(|n| clip_down.contains(n))
+            .collect();
         for e in events {
             match e {
                 Event::Key {
@@ -195,7 +242,7 @@ impl Capture {
                 // Ctrl+C, X and V arrive as clipboard commands, not keys.
                 Event::Copy => self.press("c".into()),
                 Event::Cut => self.press("x".into()),
-                Event::Paste(_) => self.press("v".into()),
+                Event::Paste(_) | Event::PasteImage(_) => self.press("v".into()),
                 _ => {}
             }
         }
@@ -271,7 +318,7 @@ pub fn capture_field(
             )
         });
         let (events, mods) = ui.input(|i| (i.events.clone(), i.modifiers));
-        match cap.feed(&events, mods) {
+        match cap.feed_polled(&events, mods, &clip_keys_down()) {
             Some(CaptureEnd::Done(new)) => {
                 changed = *keys != new;
                 *keys = new;
@@ -360,6 +407,59 @@ mod tests {
         assert_eq!(
             c.feed(&[], Modifiers::NONE),
             Some(CaptureEnd::Done(vec!["shift".into()]))
+        );
+    }
+
+    #[test]
+    fn ctrl_v_with_an_image_on_the_clipboard_is_still_ctrl_v() {
+        let ctrl = Modifiers {
+            ctrl: true,
+            command: true,
+            ..Default::default()
+        };
+        let image = Event::PasteImage(std::sync::Arc::new(egui::ColorImage::example()));
+        let mut c = Capture::default();
+        c.arm(Modifiers::NONE);
+        assert_eq!(c.feed(&[], ctrl), None);
+        assert_eq!(c.feed(&[image], ctrl), None);
+        assert_eq!(c.feed(&[key(Key::V, false)], ctrl), None);
+        assert_eq!(
+            c.feed(&[], Modifiers::NONE),
+            Some(CaptureEnd::Done(vec!["ctrl".into(), "v".into()]))
+        );
+    }
+
+    #[test]
+    fn ctrl_v_with_an_empty_clipboard_is_seen_by_its_held_state() {
+        // egui-winit pushes nothing at all for Ctrl+V when the clipboard has
+        // no text: only the held-key poll shows the V.
+        let ctrl = Modifiers {
+            ctrl: true,
+            command: true,
+            ..Default::default()
+        };
+        let mut c = Capture::default();
+        c.arm(Modifiers::NONE);
+        assert_eq!(c.feed_polled(&[], ctrl, &[]), None);
+        assert_eq!(c.feed_polled(&[], ctrl, &["v"]), None);
+        assert_eq!(
+            c.feed_polled(&[], ctrl, &["v"]),
+            None,
+            "held, not re-pressed"
+        );
+        assert_eq!(c.feed_polled(&[], ctrl, &[]), None, "V up, Ctrl still down");
+        assert_eq!(
+            c.feed_polled(&[], Modifiers::NONE, &[]),
+            Some(CaptureEnd::Done(vec!["ctrl".into(), "v".into()]))
+        );
+        // The same key seen by event and by poll counts once.
+        c.arm(Modifiers::NONE);
+        c.feed_polled(&[], ctrl, &[]);
+        c.feed_polled(&[Event::Paste("x".into())], ctrl, &["v"]);
+        c.feed_polled(&[key(Key::V, false)], ctrl, &[]);
+        assert_eq!(
+            c.feed_polled(&[], Modifiers::NONE, &[]),
+            Some(CaptureEnd::Done(vec!["ctrl".into(), "v".into()]))
         );
     }
 

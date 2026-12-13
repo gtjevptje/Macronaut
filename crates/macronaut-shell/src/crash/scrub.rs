@@ -51,6 +51,18 @@ impl Scrubber {
         }
         out
     }
+
+    /// [`Self::scrub`] for JSON text, where every backslash of the home
+    /// path is written twice.
+    pub fn scrub_json(&self, text: &str) -> String {
+        let mut out = text.to_string();
+        if let Some(home) = &self.home {
+            let escaped = home.replace('\\', "\\\\");
+            out = out.replace(&escaped, "%HOME%");
+            out = out.replace(&escaped.to_lowercase(), "%HOME%");
+        }
+        self.scrub(&out)
+    }
 }
 
 /// The first `n` characters of `s`.
@@ -78,6 +90,13 @@ mod tests {
     fn a_short_username_is_not_used_to_shred_unrelated_words() {
         let s = Scrubber::new(None, vec!["ab".into()]);
         assert_eq!(s.scrub("table about"), "table about");
+    }
+
+    #[test]
+    fn json_text_loses_the_escaped_home_path_too() {
+        let s = Scrubber::new(Some(r"C:\Users\Gerrit".into()), vec!["Gerrit".into()]);
+        let t = s.scrub_json(r#"{"image":"C:\\Users\\Gerrit\\a.png"}"#);
+        assert_eq!(t, r#"{"image":"%HOME%\\a.png"}"#);
     }
 
     #[test]

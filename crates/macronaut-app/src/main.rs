@@ -224,6 +224,8 @@ fn window(args: WindowArgs, argv: &[std::ffi::OsString]) -> i32 {
             }
             app.hwnd = own_hwnd(cc);
             if let (Some(h), Some(place)) = (app.hwnd, store::saved_place(&app.settings)) {
+                // Compact mode keeps the whole window (see `ui::compact`),
+                // so a start folded opens at the same place.
                 macronaut_win::desktop::restore_place(h, place);
             }
             if let Some(f) = facts {

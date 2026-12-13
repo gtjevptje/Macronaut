@@ -5,7 +5,7 @@
 //! 2.3.7's, from the shell crate where it holds them. One shows at a time,
 //! and only when nothing else is open over the window.
 
-use super::{Moment, updates, use_question, welcome};
+use super::{Moment, updates, use_question};
 use crate::app::App;
 use crate::ui::icons;
 use crate::ui::kit::{Button, Skin, Tone};
@@ -38,8 +38,6 @@ enum Answer {
     DeleteReports,
     Star,
     Report,
-    RunShowcase,
-    WelcomeLater,
     Use(usize),
     UseSkip,
 }
@@ -119,19 +117,6 @@ pub fn show(app: &mut App, ctx: &Context, sk: Skin, bounds: Rect) {
                 star_body(ui, sk)
             })
         }
-        Moment::ShowcaseDone(title, text) => {
-            let size = text_size(ctx, sk, text, sk.n("startup_update_w"));
-            question::modal(ctx, sk, id, bounds, size, title, escape, |ui| {
-                question::message(ui, sk, text);
-                question::buttons(ui, sk, &[("OK", Tone::Accent)]).map(|_| Answer::Dismiss)
-            })
-        }
-        Moment::Welcome => {
-            let size = welcome_size(ctx, sk);
-            question::modal(ctx, sk, id, bounds, size, welcome::TITLE, escape, |ui| {
-                welcome_body(ui, sk)
-            })
-        }
         Moment::UseQuestion => {
             let size = use_size(ctx, sk);
             question::modal(
@@ -152,9 +137,6 @@ pub fn show(app: &mut App, ctx: &Context, sk: Skin, bounds: Rect) {
     } else if out.close {
         // The cross, Escape or a click outside: Later, Close, No thanks;
         // the crash question closed this way stays unanswered.
-        if moment == Moment::Welcome {
-            welcome::later(app);
-        }
         if moment == Moment::UseQuestion {
             use_question::skip(app);
         }
@@ -169,9 +151,7 @@ fn moment_key(m: &Moment) -> &'static str {
         Moment::CrashConsent { .. } => "consent",
         Moment::CrashViewer { .. } => "viewer",
         Moment::Star => "star",
-        Moment::Welcome => "welcome",
         Moment::UseQuestion => "use-question",
-        Moment::ShowcaseDone(..) => "showcase-done",
     }
 }
 
@@ -225,19 +205,16 @@ fn act(app: &mut App, ctx: &Context, moment: &Moment, a: Answer) {
                 .moments
                 .retain(|m| !matches!(m, Moment::CrashViewer { .. } | Moment::CrashConsent { .. }));
         }
-        Answer::Star | Answer::Report => {
-            let choice = if a == Answer::Star {
-                star::Choice::Star
-            } else {
-                star::Choice::Report
-            };
-            if let Some(url) = choice.url() {
+        Answer::Star => {
+            if let Some(url) = star::Choice::Star.url() {
                 open_external(url);
             }
             close(app);
         }
-        Answer::RunShowcase => welcome::run(app, ctx),
-        Answer::WelcomeLater => welcome::later(app),
+        Answer::Report => {
+            close(app);
+            crate::ui::feedback::open(app);
+        }
         Answer::Use(i) => use_question::answer(app, ctx, i),
         Answer::UseSkip => use_question::skip(app),
     }
@@ -537,36 +514,6 @@ fn viewer_body(ui: &mut Ui, sk: Skin, text: &str, waiting: usize) -> Option<Answ
     answer
 }
 
-fn welcome_size(ctx: &Context, sk: Skin) -> Vec2 {
-    let w = sk.n("startup_star_w");
-    let inner = w - 2.0 * sk.n("gap_l");
-    let h = text_h(ctx, welcome::TEXT, sk.font(sk.n("font_control")), inner);
-    vec2(w, panel_h(sk, h + sk.n("gap_l")))
-}
-
-fn welcome_body(ui: &mut Ui, sk: Skin) -> Option<Answer> {
-    ui.spacing_mut().item_spacing.y = 0.0;
-    question::message(ui, sk, welcome::TEXT);
-    let mut answer = None;
-    ui.add_space(sk.n("gap_l"));
-    ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = sk.n("gap_s");
-        if Button::new(welcome::RUN_LABEL)
-            .tone(Tone::Primary)
-            .icon(icons::star)
-            .tooltip("Minimise Macronaut and run the example; Esc stops it")
-            .show(ui, sk)
-            .clicked()
-        {
-            answer = Some(Answer::RunShowcase);
-        }
-        if Button::new(welcome::LATER_LABEL).show(ui, sk).clicked() {
-            answer = Some(Answer::WelcomeLater);
-        }
-    });
-    answer
-}
-
 fn star_size(ctx: &Context, sk: Skin) -> Vec2 {
     let w = sk.n("startup_star_w");
     let inner = w - 2.0 * sk.n("gap_l");
@@ -593,7 +540,7 @@ fn star_body(ui: &mut Ui, sk: Skin) -> Option<Answer> {
             answer = Some(Answer::Star);
         }
         if Button::new(star::FEEDBACK_LABEL)
-            .tooltip("Open a new issue on GitHub")
+            .tooltip("Tell the developer privately, right here")
             .show(ui, sk)
             .clicked()
         {

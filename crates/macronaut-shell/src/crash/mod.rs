@@ -11,6 +11,7 @@
 //! including the quit that starts an update.
 
 pub mod consent;
+pub mod feedback;
 pub mod harvest;
 pub mod scrub;
 pub mod send;

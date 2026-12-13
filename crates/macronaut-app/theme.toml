@@ -4,8 +4,8 @@
 # Colours: "#rrggbb" or "#rrggbbaa".
 
 [meta]
-default_theme = "cosmic"            # (DEFAULT_THEME)
-theme_order = ["cosmic", "cosmic_deep", "cosmic_soft", "graphite", "graphite_deep", "graphite_soft", "ember", "ember_deep", "ember_soft"]   # picker order: three families of three
+default_theme = "graphite"          # (DEFAULT_THEME; Graphite since 13 Dec 2026)
+theme_order = ["graphite", "graphite_deep", "graphite_soft", "ember", "ember_deep", "ember_soft", "cosmic", "cosmic_deep", "cosmic_soft"]   # picker order: three families of three; Cosmic last, as the locked Legacy family
 
 # ---------------------------------------------------------------------------
 # Colours that do NOT change with the theme
@@ -292,6 +292,9 @@ icon_big = 20
 logo = 22
 title_btn_w = 46                    # minimise / maximise / close hit width
 title_icon_btn_w = 40               # the gear
+title_pill_h = 28                   # the Feedback button's hover box
+title_pill_radius = 7
+title_pill_dot = 8                  # its one-time dot
 # palette
 palette_w = 200
 palette_btn_h = 40
@@ -352,6 +355,11 @@ pulse_alpha_min = 0.18              # the running Play/Stop glow, dimmest
 pulse_alpha_max = 0.5               # and brightest
 slide_offset = 16                   # how far a panel rises while it opens
 clicker_start_share = 0.6           # Start's share of the Start / Stop row
+# compact mode: the window folded into the auto-clicker panel (the
+# animation itself is `ui::compact::FoldStyle`)
+compact_h = 540                     # the folded window's height (width is clicker_drawer_w); every control fits
+fold_glow_s = 0.5                   # the accent glow on the panel's border at the end
+fold_glow_alpha = 0.9               # the glow at its brightest
 rename_w = 240
 confirm_h = 160
 # library lane: library, settings drawer, help
@@ -412,6 +420,9 @@ startup_consent_w = 520            # the crash consent (body 460 wide)
 startup_viewer_w = 720             # the crash report viewer
 startup_viewer_h = 520             # the crash report viewer
 startup_star_w = 460               # the star question
+feedback_w = 540                   # the Give feedback box
+feedback_text_h = 132              # its text box
+feedback_thumb_h = 64              # the attached screenshot
 startup_answer_w = 150             # "No thanks" / "Yes, send reports" minimum
 # the screen lane: overlays, match preview, hotkeys, tray
 screen_dim_region = 90              # black alpha over the desktop

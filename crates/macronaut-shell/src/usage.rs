@@ -10,11 +10,9 @@
 //! failure (anything but a final 200) is silent and leaves the day unmarked
 //! for the next launch; there is no retry loop.
 //!
-//! The welcome and its showcase count the same way, once per copy each:
-//! the welcome shown, Run or Not now, how the showcase ended, and the
-//! answer to "What do you use Macronaut for?" (asked on the third launch).
-//! One event each, so the total is the number of copies; nothing else is
-//! sent. The totals are private: only the maintainer can read them.
+//! The answer to "What do you use Macronaut for?" (asked on the third
+//! launch) counts the same way, once per copy: one event, so the total is
+//! the number of copies; nothing else is sent. The totals are private: only the maintainer can read them.
 //!
 //! The names below keep their old `.txt` ending (they were GitHub release
 //! assets until 2.5.1): settings store them in `usage_once`, and a copy that
@@ -35,40 +33,6 @@ pub const COUNTER_URL: &str = "https://script.google.com/macros/s/AKfycbzjxkCr44
 pub const DAY_ASSET: &str = "day.txt";
 /// Fetched once per ISO week.
 pub const WEEK_ASSET: &str = "week.txt";
-/// The welcome was shown.
-pub const WELCOME_SHOWN: &str = "welcome-shown.txt";
-/// Run Star Macronaut was clicked.
-pub const WELCOME_RUN: &str = "welcome-run.txt";
-/// Not now (or the welcome was closed).
-pub const WELCOME_LATER: &str = "welcome-later.txt";
-/// The showcase ended starred (now or before).
-pub const SHOWCASE_STARRED: &str = "showcase-starred.txt";
-/// The showcase ended asking to sign in to GitHub.
-pub const SHOWCASE_SIGNED_OUT: &str = "showcase-signed-out.txt";
-/// The showcase ended thanking a user who had starred before.
-pub const SHOWCASE_ALREADY: &str = "showcase-already.txt";
-/// The showcase found no Star button.
-pub const SHOWCASE_NO_BUTTON: &str = "showcase-no-button.txt";
-/// The showcase clicked Star and the star did not show.
-pub const SHOWCASE_NO_STAR: &str = "showcase-no-star.txt";
-/// The Windows Run box did not open.
-pub const SHOWCASE_NO_RUN_BOX: &str = "showcase-no-run-box.txt";
-/// The Run box lost the front before Enter.
-pub const SHOWCASE_RUN_BOX_LOST: &str = "showcase-run-box-lost.txt";
-/// The browser never showed GitHub.
-pub const SHOWCASE_NO_GITHUB: &str = "showcase-no-github.txt";
-/// The browser opened GitHub behind another window.
-pub const SHOWCASE_BEHIND: &str = "showcase-behind.txt";
-/// The GitHub page's title showed, its buttons never did.
-pub const SHOWCASE_NO_PAGE: &str = "showcase-no-page.txt";
-/// The GitHub page lost the front before the star (no click went out).
-pub const SHOWCASE_LOST_FRONT: &str = "showcase-lost-front.txt";
-/// A step of the showcase failed (an error, not an ending of the script).
-pub const SHOWCASE_ERROR: &str = "showcase-error.txt";
-/// Esc stopped the showcase.
-pub const SHOWCASE_STOPPED: &str = "showcase-stopped.txt";
-/// The showcase ended in a way this version does not know.
-pub const SHOWCASE_OOPS: &str = "showcase-oops.txt";
 /// The answers to "What do you use Macronaut for?", in button order:
 /// idle / clicker games, Roblox, other games, work / desktop automation,
 /// testing software, other.
@@ -81,24 +45,7 @@ pub const USE_ASSETS: [&str; 6] = [
     "use-other.txt",
 ];
 /// Every asset fetched at most once per copy.
-pub const ONCE_ASSETS: [&str; 23] = [
-    WELCOME_SHOWN,
-    WELCOME_RUN,
-    WELCOME_LATER,
-    SHOWCASE_STARRED,
-    SHOWCASE_SIGNED_OUT,
-    SHOWCASE_OOPS,
-    SHOWCASE_ALREADY,
-    SHOWCASE_NO_BUTTON,
-    SHOWCASE_NO_STAR,
-    SHOWCASE_NO_RUN_BOX,
-    SHOWCASE_RUN_BOX_LOST,
-    SHOWCASE_NO_GITHUB,
-    SHOWCASE_BEHIND,
-    SHOWCASE_NO_PAGE,
-    SHOWCASE_LOST_FRONT,
-    SHOWCASE_ERROR,
-    SHOWCASE_STOPPED,
+pub const ONCE_ASSETS: [&str; 6] = [
     USE_ASSETS[0],
     USE_ASSETS[1],
     USE_ASSETS[2],
@@ -109,26 +56,9 @@ pub const ONCE_ASSETS: [&str; 23] = [
 
 /// Every event the endpoint accepts: its allow-list. The endpoint drops
 /// any other `e`. Copy this list into the counter script when it changes.
-pub const EVENTS: [&str; 25] = [
+pub const EVENTS: [&str; 8] = [
     "day",
     "week",
-    "welcome-shown",
-    "welcome-run",
-    "welcome-later",
-    "showcase-starred",
-    "showcase-signed-out",
-    "showcase-oops",
-    "showcase-already",
-    "showcase-no-button",
-    "showcase-no-star",
-    "showcase-no-run-box",
-    "showcase-run-box-lost",
-    "showcase-no-github",
-    "showcase-behind",
-    "showcase-no-page",
-    "showcase-lost-front",
-    "showcase-error",
-    "showcase-stopped",
     "use-idle",
     "use-roblox",
     "use-games",
@@ -310,17 +240,18 @@ mod tests {
     }
 
     #[test]
-    fn each_welcome_event_is_due_once_per_copy() {
+    fn each_once_event_is_due_once_per_copy() {
         let mut s = Settings::default();
         for name in ONCE_ASSETS {
             assert!(once_due(&s, name, false, false), "{name}");
         }
-        mark_once(&mut s, WELCOME_SHOWN);
-        mark_once(&mut s, WELCOME_SHOWN);
-        assert_eq!(s.usage_once, WELCOME_SHOWN);
-        assert!(!once_due(&s, WELCOME_SHOWN, false, false));
-        assert!(once_due(&s, WELCOME_RUN, false, false));
+        mark_once(&mut s, USE_ASSETS[0]);
+        mark_once(&mut s, USE_ASSETS[0]);
+        assert_eq!(s.usage_once, USE_ASSETS[0]);
+        assert!(!once_due(&s, USE_ASSETS[0], false, false));
         assert!(!once_due(&s, DAY_ASSET, false, false), "not a once asset");
+        // Events of older versions stay in `usage_once` and are not sent.
+        assert!(!once_due(&s, "welcome-shown.txt", false, false));
     }
 
     #[test]
@@ -330,11 +261,10 @@ mod tests {
         for name in USE_ASSETS {
             assert!(!once_due(&s, name, false, false), "{name}");
         }
-        assert!(once_due(&s, WELCOME_RUN, false, false));
     }
 
     #[test]
-    fn welcome_events_follow_every_off_switch() {
+    fn once_events_follow_every_off_switch() {
         for (count, check, dev, store_managed) in [
             (false, true, false, false),
             (true, false, false, false),
@@ -346,7 +276,7 @@ mod tests {
                 auto_check_updates: check,
                 ..Settings::default()
             };
-            assert!(!once_due(&s, WELCOME_SHOWN, dev, store_managed));
+            assert!(!once_due(&s, USE_ASSETS[0], dev, store_managed));
         }
     }
 
@@ -465,10 +395,18 @@ mod tests {
             "use-idle",
             "use-roblox",
         ];
-        let mut ours = EVENTS;
+        // The live script still accepts the welcome and showcase events of
+        // 2.5.0-2.5.2; this version sends none of them, and nothing the
+        // script would drop.
         script.sort_unstable();
-        ours.sort_unstable();
-        assert_eq!(ours, script);
+        for e in EVENTS {
+            assert!(script.contains(&e), "{e} is not on the live list");
+        }
+        assert!(
+            EVENTS
+                .iter()
+                .all(|e| !e.starts_with("welcome-") && !e.starts_with("showcase-"))
+        );
     }
 
     #[test]

@@ -37,12 +37,6 @@ pub struct Live {
     fed: (u64, u64),
     /// How the last run ended, until the tray has told it.
     pub ended: Option<Status>,
-    /// The name of the End node the run last reached, which says how a
-    /// script with several endings ended.
-    pub end_name: Option<String>,
-    /// The run's `ending` variable as last set (the showcase keeps how it
-    /// ended there).
-    pub ending: Option<String>,
 }
 
 /// `hh:mm:ss` local time at `epoch`.
@@ -137,12 +131,14 @@ fn launch(app: &mut App, now_ui: f64) {
         app.ui.toasts.push(NOTHING_TO_RUN, now_ui);
         return;
     }
-    let controls = Controls::new(app.speed);
+    let mut controls = Controls::new(app.speed);
+    app.run
+        .over_self
+        .store(false, std::sync::atomic::Ordering::Relaxed);
+    controls.over_self = app.run.over_self.clone();
     let job = Job {
         settings: engine_settings(&app.settings, app.speed),
         script,
-        ready: app.run.launch_ready.take(),
-        at_end: app.run.launch_at_end.take(),
     };
     begin(app, on_canvas, &job.script, now_ui);
     let spawned = match (super::parts::given(), app.backend) {
@@ -187,8 +183,6 @@ fn begin(app: &mut App, on_canvas: bool, script: &macronaut_core::script::Script
     live.start_epoch = now_epoch();
     live.timer = NodeTimer::default();
     live.failure = None;
-    live.end_name = None;
-    live.ending = None;
     live.fed = (0, 0);
     live.on_canvas = on_canvas;
     app.stats
@@ -235,15 +229,6 @@ fn take(app: &mut App, msg: RunMsg, now_ui: f64) {
         RunMsg::Event { at, event } => {
             live.timer.take(at, &event);
             match &event {
-                Event::NodeEnter { desc, name, .. } if desc == "End" => {
-                    live.end_name = Some(name.clone());
-                }
-                Event::NodeEnter { name, .. } => {
-                    crate::startup::welcome::on_step(&mut app.startup, name);
-                }
-                Event::SetVar { name, value } if name == "ending" => {
-                    live.ending = Some(value.to_string());
-                }
                 Event::Abort { reason, .. } => live.failure = Some(reason.clone()),
                 Event::Error { msg, .. } if live.failure.is_none() => {
                     live.failure = Some(msg.clone());
@@ -292,17 +277,6 @@ fn finish(app: &mut App, status: Status, clicks: u64, keys: u64, now_ui: f64) {
             .push(&format!("The run stopped: {why}"), now_ui);
     }
     save_log(app, status);
-    if app.startup.showcase {
-        let end = app.live.end_name.as_deref();
-        let mut out = crate::startup::welcome::outcome(
-            status,
-            end,
-            app.live.failure.as_deref(),
-            &app.live.log.text(),
-        );
-        out.event = crate::startup::welcome::ending_event(status, end, app.live.ending.as_deref());
-        app.startup.showcase_result = Some(out);
-    }
     record(app, clicks, keys);
 }
 

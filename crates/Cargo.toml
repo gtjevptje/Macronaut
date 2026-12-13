@@ -3,7 +3,7 @@ resolver = "3"
 members = ["macronaut-core", "macronaut-app", "macronaut-engine", "macronaut-shell", "macronaut-vision", "macronaut-win"]
 
 [workspace.package]
-version = "2.5.2"
+version = "2.5.3"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-or-later"

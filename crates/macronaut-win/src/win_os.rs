@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use macronaut_engine::InputError;
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardLayout, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS,
-    KEYBDINPUT, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS, MOUSEINPUT, MapVirtualKeyExW, SendInput,
-    VIRTUAL_KEY, VkKeyScanExW,
+    GetAsyncKeyState, GetKeyboardLayout, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE,
+    KEYBD_EVENT_FLAGS, KEYBDINPUT, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS, MOUSEINPUT,
+    MapVirtualKeyExW, SendInput, VIRTUAL_KEY, VkKeyScanExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowThreadProcessId,
@@ -87,6 +87,13 @@ pub fn virtual_screen() -> VirtualScreen {
         w: metric(SM_CXVIRTUALSCREEN),
         h: metric(SM_CYVIRTUALSCREEN),
     }
+}
+
+/// Whether the key with this virtual-key code is physically down now.
+pub fn key_down(vk: u16) -> bool {
+    // SAFETY: a plain query of the keyboard state; no pointers involved.
+    let state = unsafe { GetAsyncKeyState(i32::from(vk)) };
+    state < 0
 }
 
 /// The pointer position; `None` on a locked or secure desktop.

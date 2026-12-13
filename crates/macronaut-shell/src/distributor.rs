@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Where this copy came from, so the welcome and the star prompts fit it:
+//! Where this copy came from, so the star prompts fit it:
 //! starring Macronaut on GitHub only makes sense in a copy from GitHub.
 //!
 //! The tag is set when a copy is built: `MACRONAUT_DISTRIBUTOR=<name>`
@@ -42,9 +42,7 @@ impl Distributor {
         }
     }
 
-    /// Whether this copy shows the GitHub star prompts: the welcome that
-    /// runs Star Macronaut, the star question and the Star Macronaut
-    /// example.
+    /// Whether this copy shows the GitHub star question.
     pub fn stars_on_github(&self) -> bool {
         *self == Distributor::GitHub
     }

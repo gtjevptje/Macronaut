@@ -22,7 +22,6 @@ pub mod shots;
 pub mod shutdown;
 pub mod updates;
 pub mod use_question;
-pub mod welcome;
 pub mod worker;
 
 use crate::app::App;
@@ -74,12 +73,8 @@ pub enum Moment {
     },
     /// The one-time star question.
     Star,
-    /// The first-launch welcome, offering the showcase.
-    Welcome,
     /// "What do you use Macronaut for?", once, from the third launch.
     UseQuestion,
-    /// The showcase run is over: a title and how it ended.
-    ShowcaseDone(String, String),
 }
 
 /// When each start-up moment comes due, in seconds after the window opens.
@@ -161,20 +156,8 @@ pub struct Startup {
     pub on_quit: Vec<QuitHook>,
     /// The way out has run (it runs once).
     pub finished: bool,
-    /// The welcome's showcase is running: when it ends, the window comes
-    /// back and says how it went.
-    pub showcase: bool,
-    /// How the showcase ended, until the window has come back to say so.
-    pub showcase_result: Option<welcome::Outcome>,
     /// The once-per-copy counter assets on their way (not fetched twice).
     pub once_inflight: Vec<&'static str>,
-    /// This showcase run asked for a sign-in: the note was due.
-    pub sign_in_asked: bool,
-    /// The sign-in note waits to be said.
-    pub sign_in_note: bool,
-    /// The showcase minimises the window in the next frame, after one
-    /// drawn without the welcome (see `welcome::hide_for_showcase`).
-    pub hide_next: bool,
 }
 
 impl Default for Startup {
@@ -192,12 +175,7 @@ impl Default for Startup {
             quitting: None,
             on_quit: Vec::new(),
             finished: false,
-            showcase: false,
-            showcase_result: None,
             once_inflight: Vec::new(),
-            sign_in_asked: false,
-            sign_in_note: false,
-            hide_next: false,
         }
     }
 }
@@ -272,7 +250,6 @@ fn save_settings(app: &mut App) {
 /// requests, and the question on screen.
 pub fn frame(app: &mut App, ctx: &egui::Context, sk: Skin, bounds: egui::Rect) {
     take_show(app, ctx);
-    welcome::after_showcase(app, ctx);
     drain(app);
     if let Some(f) = &app.startup.facts {
         app.updates.channel = updates::channel(f);
@@ -301,9 +278,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context, sk: Skin, bounds: egui::Rect) {
 
 fn on_timer(app: &mut App, ctx: &egui::Context, at: f64) {
     if at == STAR_AT {
-        // One question per launch: the welcome first, then the use
-        // question, then the star.
-        if !welcome::offer(app, ctx) && !use_question::offer(app, ctx) {
+        // One question per launch: the use question first, then the star.
+        if !use_question::offer(app, ctx) {
             ask_star(app, ctx);
         }
     } else if at == UPDATE_AT {
@@ -377,8 +353,8 @@ fn count_usage(app: &mut App) {
     }
 }
 
-/// Fetch the once-per-copy counter asset `name` (a welcome or showcase
-/// event, or the use answer) when it is due: counting on, never fetched,
+/// Fetch the once-per-copy counter asset `name` (the use answer) when it
+/// is due: counting on, never fetched,
 /// not on its way. Returns whether it went out.
 pub fn count_once(app: &mut App, name: &'static str) -> bool {
     let Some(facts) = &app.startup.facts else {
@@ -465,6 +441,7 @@ pub fn handle(app: &mut App, msg: Msg) {
                 save_settings(app);
             }
         }
+        Msg::FeedbackSent(result) => crate::ui::feedback::on_sent(app, result),
         Msg::CrashesSent { sent, remaining } => {
             app.startup.reporter.breadcrumb(
                 "crash_reports_sent",

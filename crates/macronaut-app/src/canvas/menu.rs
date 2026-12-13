@@ -209,7 +209,7 @@ impl Canvas {
                 self.selected.remove(&id);
             }
             Action::AddNode(index, at) => {
-                self.add(script, palette::kind_for(index), Some(at), d);
+                self.place(script, palette::kind_for(index), at, d);
             }
             Action::CommentAround => self.comment_around_selection(script, &geo),
             Action::CommentBox(at) => {

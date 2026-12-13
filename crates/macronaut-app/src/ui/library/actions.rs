@@ -122,8 +122,7 @@ pub(super) fn apply(app: &mut App, act: Act) {
             }
         }
         Act::AddExamples => {
-            let skip = crate::store::skipped_starters(app);
-            let added = macronaut_core::starters::add_missing(&dir, &skip);
+            let added = macronaut_core::starters::add_missing(&dir);
             refresh(app);
             app.ui.library.message = Some((examples_text(&added), false));
             if let Some(first) = added.first() {

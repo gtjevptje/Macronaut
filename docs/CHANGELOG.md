@@ -6,6 +6,13 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-13
+
+- Bug fixes and improvements, thanks to your feedback
+- The switch between the auto-clicker and the script builder is now seamless
+- A feedback window
+- A new and improved appearance
+
 ## [2.5.2] - 2026-12-10
 
 Fixes from the first days of 2.5.

@@ -22,7 +22,7 @@ You can turn it off: **Settings & Stats**, **Updates**, untick **Check for updat
 
 ### 2. The anonymous usage count
 
-Once a day (and once a week) Macronaut sends one short request to a private counter the maintainer runs on Google Apps Script. The request names only the event, `day` or `week`, and the counter adds one to that total; only the maintainer can see the totals. The welcome window and the "What do you use Macronaut for?" question are counted the same way, once per copy each. The request carries no ID and nothing about you or your computer. As with any website, Google can see the IP address it came from; the counter itself neither sees nor stores it. If it fails, nothing is retried until the next start.
+Once a day (and once a week) Macronaut sends one short request to a private counter the maintainer runs on Google Apps Script. The request names only the event, `day` or `week`, and the counter adds one to that total; only the maintainer can see the totals. The answer to the "What do you use Macronaut for?" question is counted the same way, once per copy. The request carries no ID and nothing about you or your computer. As with any website, Google can see the IP address it came from; the counter itself neither sees nor stores it. If it fails, nothing is retried until the next start.
 
 Turn it off in **Settings & Stats**, **Privacy**, untick **Count this copy anonymously**. It is also off whenever the automatic update check is off.
 
@@ -41,7 +41,7 @@ A report never contains your scripts, your keystrokes, mouse positions, clipboar
 
 Your Windows account name often shows up in file paths. Macronaut replaces your home folder with `%HOME%` and your account name with `%USER%` before the report is written to disk, so the unredacted version is never stored, let alone sent. That is text substitution, so it cannot promise to catch every form of a name. This is why you can read each report before it goes.
 
-**One exception: the Star Macronaut example.** When you run the built-in **Star Macronaut** example from the welcome window and it fails, Macronaut sends the end of that run's log (what the example's own steps did, with your home folder and account name taken out), so the example can be fixed. It does this without asking first, unless you have turned crash reports off: if you answered **No thanks**, or unticked **Send a report when Macronaut crashes**, nothing is sent. Your own scripts' runs are never sent.
+Your scripts' runs are never sent.
 
 ## This manual and the website
 
@@ -49,7 +49,7 @@ The Macronaut website is static pages: no cookies, no analytics, no tracking pix
 
 ## Your rights
 
-Under privacy laws such as the GDPR you can ask what is held about you, or have it removed. In practice, nothing is held unless a crash report or a Star Macronaut run log was sent. If you sent one and want it removed, open an issue on the [GitHub issues page](https://github.com/gtjevptje/Macronaut/issues) with roughly when it was sent.
+Under privacy laws such as the GDPR you can ask what is held about you, or have it removed. In practice, nothing is held unless a crash report was sent. If you sent one and want it removed, open an issue on the [GitHub issues page](https://github.com/gtjevptje/Macronaut/issues) with roughly when it was sent.
 
 ## Check it yourself
 

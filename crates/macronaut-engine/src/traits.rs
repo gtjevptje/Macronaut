@@ -233,6 +233,13 @@ pub trait Screen {
     fn bring_to_front(&mut self, title: &str) {
         let _ = title;
     }
+    /// Whether the point `(x, y)` (the input's space) shows one of
+    /// Macronaut's own windows or a dialog they own: the auto-clicker never
+    /// clicks there. A backend that cannot tell says no.
+    fn own_window_at(&mut self, x: i32, y: i32) -> bool {
+        let _ = (x, y);
+        false
+    }
 }
 
 /// Time. `now` must be a high-resolution clock (never the 15.6 ms tick);

@@ -152,6 +152,8 @@ impl Window {
 #[test]
 fn it_plays_once_and_the_frame_after_the_end_asks_for_no_repaint() {
     let mut w = Window::new(Intro::Armed, 0.0);
+    // Not the auto-clicker's first-launch shimmer, which runs on its own.
+    w.app.settings.autoclicker_seen = true;
     let (_, delay) = w.frame(vec![]);
     assert!(matches!(w.app.ui.intro, Intro::Playing { .. }));
     assert_eq!(delay, Duration::ZERO, "the opening runs at frame rate");

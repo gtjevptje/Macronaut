@@ -275,6 +275,24 @@ pub fn chevron_down(p: &Painter, r: Rect, c: Color32) {
     Grid::new(r).line(p, &[(3.0, 6.0), (8.0, 11.0), (13.0, 6.0)], c);
 }
 
+/// Fold into the panel: an arrow from the top-right into a small panel
+/// in the bottom-left corner (compact mode on).
+pub fn fold_in(p: &Painter, r: Rect, c: Color32) {
+    let g = Grid::new(r);
+    g.closed(p, &[(2.5, 8.5), (7.5, 8.5), (7.5, 13.5), (2.5, 13.5)], c);
+    g.line(p, &[(13.5, 2.5), (9.5, 6.5)], c);
+    g.line(p, &[(9.5, 3.0), (9.5, 6.5), (13.0, 6.5)], c);
+}
+
+/// Grow out of the panel: the same small panel with the arrow leaving it
+/// toward the top-right (compact mode off).
+pub fn fold_out(p: &Painter, r: Rect, c: Color32) {
+    let g = Grid::new(r);
+    g.closed(p, &[(2.5, 8.5), (7.5, 8.5), (7.5, 13.5), (2.5, 13.5)], c);
+    g.line(p, &[(9.5, 6.5), (13.5, 2.5)], c);
+    g.line(p, &[(10.0, 2.5), (13.5, 2.5), (13.5, 6.0)], c);
+}
+
 /// A plus sign (add). For the settings rows that add a binding.
 pub fn plus(p: &Painter, r: Rect, c: Color32) {
     let g = Grid::new(r);
@@ -349,17 +367,6 @@ pub fn sliders(p: &Painter, r: Rect, c: Color32) {
         g.line(p, &[(knob + 1.75, y), (14.0, y)], c);
         p.circle_stroke(g.p(knob, y), g.len(1.75), g.stroke(c));
     }
-}
-
-/// A question mark in a circle (Help).
-pub fn question(p: &Painter, r: Rect, c: Color32) {
-    let g = Grid::new(r);
-    p.circle_stroke(g.p(8.0, 8.0), g.len(6.5), g.stroke(c));
-    let tau = std::f32::consts::TAU;
-    let mut hook = g.arc(8.0, 6.3, 2.2, 0.5 * tau, 1.12 * tau);
-    hook.push(g.p(8.0, 9.6));
-    p.add(Shape::line(hook, g.stroke(c)));
-    p.circle_filled(g.p(8.0, 11.9), g.len(1.0), c);
 }
 
 /// A five-pointed star outline (Star on GitHub).
@@ -563,7 +570,6 @@ pub const ALL: &[(&str, Icon)] = &[
     ("save", save),
     ("fit", fit),
     ("sliders", sliders),
-    ("question", question),
     ("star", star),
     ("warning", warning),
     ("crosshair", crosshair),

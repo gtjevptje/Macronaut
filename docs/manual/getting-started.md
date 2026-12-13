@@ -11,7 +11,7 @@ Windows 10 or 11, 64-bit. Nothing else: no account, no extra software.
 The [latest release](https://github.com/gtjevptje/Macronaut/releases/latest) has two downloads. Pick one:
 
 - **`Macronaut.exe`**: the portable app, one file of about 17 MB. Put it anywhere you like and double-click it. Nothing else to install.
-- **`Macronaut-Setup-2.5.0.exe`**: an installer. It installs for your Windows user only (no administrator prompt), adds a Start menu entry and an uninstaller, and updates an installed Macronaut 2.3 in place.
+- **`Macronaut-Setup-<version>.exe`**: an installer. It installs for your Windows user only (no administrator prompt), adds a Start menu entry and an uninstaller, and updates an installed Macronaut 2.3 in place.
 
 Windows may show **"Windows protected your PC"**. Click **More info**, then **Run anyway**. Windows does this for any new, unsigned app. See [Troubleshooting](troubleshooting.md#windows-protected-your-pc) if you want the details.
 
@@ -35,8 +35,6 @@ More in [The auto-clicker](basic-mode.md).
 ## Try a ready-made script
 
 Macronaut arrives with example scripts in its library. Press **Library** at the bottom of the window, double-click one (for example **Auto-clicker** or **Idle movement**) and press **Play**. Each one has a note on the canvas saying what it does and which step to change.
-
-On the very first start, Macronaut also offers to run **Star Macronaut**, an example that shows a script reading the screen and acting on it.
 
 ## Record yourself
 

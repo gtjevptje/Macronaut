@@ -35,6 +35,11 @@ struct Rig {
     script: Script,
     d: Design,
     time: f64,
+    /// The modifiers held during every frame.
+    mods: Modifiers,
+    sent_mods: Modifiers,
+    /// The text the canvas last put on the system clipboard.
+    copied: Option<String>,
 }
 
 impl Rig {
@@ -45,14 +50,21 @@ impl Rig {
             script,
             d: design(),
             time: 0.0,
+            mods: Modifiers::NONE,
+            sent_mods: Modifiers::NONE,
+            copied: None,
         };
         r.frame(Vec::new());
         r.frame(Vec::new());
         r
     }
 
-    fn frame(&mut self, events: Vec<Event>) {
+    fn frame(&mut self, mut events: Vec<Event>) {
         self.time += 0.05;
+        if self.sent_mods != self.mods {
+            events.insert(0, Event::ModifiersChanged(self.mods));
+            self.sent_mods = self.mods;
+        }
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
             time: Some(self.time),
@@ -63,6 +75,11 @@ impl Rig {
         let theme = d.theme("cosmic");
         let mut out = self.ctx.run_ui(input, |ui| canvas.ui(ui, script, d, theme));
         out.textures_delta.clear();
+        for cmd in &out.platform_output.commands {
+            if let egui::OutputCommand::CopyText(t) = cmd {
+                self.copied = Some(t.clone());
+            }
+        }
     }
 
     /// A key pressed with the pointer over the canvas.
@@ -173,6 +190,13 @@ fn copy_paste_and_duplicate_through_the_keys() {
     let mut rig = Rig::new(chain().0);
     rig.canvas.selected = BTreeSet::from(["n2".into(), "n3".into()]);
     rig.event(Event::Copy);
+    println!(
+        "clip {:?} sel {:?} modal {} typing {}",
+        rig.canvas.clipboard.is_some(),
+        rig.canvas.selected,
+        rig.canvas.modal,
+        rig.ctx.egui_wants_keyboard_input()
+    );
     let text = rig.canvas.clipboard.as_ref().unwrap().to_text();
     rig.event(Event::Paste(text));
     assert_eq!(rig.script.nodes.len(), 5);
@@ -333,6 +357,158 @@ fn the_palette_add_chains_and_opens_the_editor() {
     assert_eq!(c.selected, BTreeSet::from([b]));
 }
 
+/// Issue #5: an empty scene point below the chain and where it is on
+/// screen.
+fn empty_spot(rig: &Rig) -> (Pos2, Pos2) {
+    let at = pos2(468.0, 200.0);
+    let screen = rig.canvas.to_screen(rig.canvas.view, at);
+    assert!(rig.canvas.view.contains(screen), "{screen:?}");
+    assert_eq!(rig.canvas.hit(&rig.script, &rig.geo(), at), Hit::Nothing);
+    (at, screen)
+}
+
+fn centre_of(rig: &Rig, id: &str) -> Pos2 {
+    rig.geo().rect(rig.script.node(id).unwrap()).center()
+}
+
+#[test]
+fn a_drop_on_empty_canvas_with_nothing_selected_stands_alone_at_the_point() {
+    let mut rig = Rig::new(chain().0);
+    rig.canvas.last_added = Some("n3".into());
+    let (at, screen) = empty_spot(&rig);
+    let (c, s, d) = (&mut rig.canvas, &mut rig.script, &rig.d);
+    let id = c.drop_at(s, wait(), screen, d).unwrap();
+    assert!(
+        centre_of(&rig, &id).distance(at) <= rig.d.n("grid"),
+        "lands where it was dropped"
+    );
+    assert!(
+        !rig.script.wires.iter().any(|w| w.to == id || w.from == id),
+        "not wired to the node added last"
+    );
+    assert!(rig.canvas.take_requests().is_empty(), "no editor opens");
+    assert_eq!(rig.canvas.selected, BTreeSet::from([id]));
+}
+
+#[test]
+fn a_drop_with_a_step_selected_follows_that_step_not_the_last_added() {
+    let mut rig = Rig::new(chain().0);
+    let (a, b) = ("n2".to_string(), "n3".to_string());
+    rig.canvas.last_added = Some(b.clone());
+    rig.canvas.selected = BTreeSet::from([a.clone()]);
+    let (at, screen) = empty_spot(&rig);
+    let (c, s, d) = (&mut rig.canvas, &mut rig.script, &rig.d);
+    let id = c.drop_at(s, wait(), screen, d).unwrap();
+    assert!(centre_of(&rig, &id).distance(at) <= rig.d.n("grid"));
+    assert_eq!(rig.script.target(&a, Port::Out), Some(id.as_str()));
+    assert_eq!(
+        rig.script.target(&id, Port::Out),
+        Some(b.as_str()),
+        "the old next step follows the new one"
+    );
+    assert_eq!(rig.script.target(&b, Port::Out), None);
+    assert!(rig.canvas.take_requests().is_empty());
+}
+
+#[test]
+fn a_drop_onto_a_step_goes_after_it_without_covering_its_next() {
+    let mut rig = Rig::new(chain().0);
+    let (a, b) = ("n2".to_string(), "n3".to_string());
+    // Something else is selected: the step under the drop wins.
+    rig.canvas.selected = BTreeSet::from([b.clone()]);
+    let on_a = rig.canvas.to_screen(rig.canvas.view, centre_of(&rig, &a));
+    let (c, s, d) = (&mut rig.canvas, &mut rig.script, &rig.d);
+    let id = c.drop_at(s, wait(), on_a, d).unwrap();
+    assert_eq!(rig.script.target(&a, Port::Out), Some(id.as_str()));
+    assert_eq!(rig.script.target(&id, Port::Out), Some(b.as_str()));
+    let geo = rig.geo();
+    let (rn, ra, rb) = (
+        geo.rect(rig.script.node(&id).unwrap()),
+        geo.rect(rig.script.node(&a).unwrap()),
+        geo.rect(rig.script.node(&b).unwrap()),
+    );
+    assert!(rn.left() > ra.right(), "in the column after the step");
+    assert!(!rn.intersects(rb), "moved down past the step already there");
+}
+
+#[test]
+fn the_drag_highlights_the_step_the_drop_would_follow() {
+    let mut rig = Rig::new(chain().0);
+    let (a, b) = ("n2".to_string(), "n3".to_string());
+    let end = rig.script.add(Kind::End, 312.0, -260.0);
+    rig.frame(Vec::new());
+    let (_, empty) = empty_spot(&rig);
+    let screen_rect = |rig: &Rig, id: &str| {
+        rig.canvas.rect_to_screen(
+            rig.canvas.view,
+            rig.geo().rect(rig.script.node(id).unwrap()),
+        )
+    };
+    let target =
+        |rig: &Rig, kind: &Kind, p: Pos2| rig.canvas.drop_target(&rig.script, kind, p, &rig.d);
+    let on = |rig: &Rig, id: &str| screen_rect(rig, id).center();
+    // Nothing selected: empty canvas highlights nothing.
+    assert_eq!(target(&rig, &wait(), empty), None);
+    rig.canvas.selected = BTreeSet::from([a.clone()]);
+    // Over the selected step, over another step, over empty canvas.
+    assert_eq!(
+        target(&rig, &wait(), on(&rig, &a)),
+        Some(screen_rect(&rig, &a))
+    );
+    assert_eq!(
+        target(&rig, &wait(), on(&rig, &b)),
+        Some(screen_rect(&rig, &b))
+    );
+    assert_eq!(target(&rig, &wait(), empty), Some(screen_rect(&rig, &a)));
+    // A step that cannot lead on, a comment box, and off the canvas.
+    assert_eq!(target(&rig, &wait(), on(&rig, &end)), None);
+    assert_eq!(
+        target(&rig, &Kind::Frame(Frame::default()), on(&rig, &a)),
+        None
+    );
+    assert_eq!(target(&rig, &wait(), pos2(-5.0, -5.0)), None);
+}
+
+#[test]
+fn a_dropped_step_opens_its_editor_on_a_double_click() {
+    let mut rig = Rig::new(chain().0);
+    let (_, screen) = empty_spot(&rig);
+    let (c, s, d) = (&mut rig.canvas, &mut rig.script, &rig.d);
+    let id = c.drop_at(s, wait(), screen, d).unwrap();
+    assert!(rig.canvas.take_requests().is_empty());
+    rig.frame(Vec::new());
+    let at = rig.canvas.to_screen(rig.canvas.view, centre_of(&rig, &id));
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    rig.frame(vec![Event::PointerMoved(at)]);
+    rig.frame(vec![press(true)]);
+    rig.frame(vec![press(false)]);
+    rig.frame(vec![press(true)]);
+    rig.frame(vec![press(false)]);
+    assert_eq!(
+        rig.canvas.take_requests(),
+        [Request::Edit { id, fresh: false }]
+    );
+}
+
+#[test]
+fn the_palette_click_follows_the_selected_step() {
+    let d = design();
+    let (mut s, a, b) = chain();
+    let mut c = Canvas {
+        selected: BTreeSet::from([a.clone()]),
+        last_added: Some(b.clone()),
+        ..Default::default()
+    };
+    let id = c.add(&mut s, wait(), None, &d);
+    assert_eq!(s.target(&a, Port::Out), Some(id.as_str()));
+    assert_eq!(s.target(&id, Port::Out), Some(b.as_str()));
+}
+
 #[test]
 fn the_palette_comment_wraps_a_selection_or_asks_for_text() {
     let d = design();
@@ -469,4 +645,142 @@ fn every_step_that_waits_shows_its_wait_on_the_card() {
     assert_eq!(delay_badge(&ty), "");
     ty.delay_ms = 1000.0;
     assert_eq!(delay_badge(&ty), summary::format_duration(1000.0));
+}
+
+impl Rig {
+    /// A plain left click at a screen point: the pointer moves there, then
+    /// the button goes down and up in separate frames.
+    fn click_at(&mut self, at: Pos2) {
+        self.frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            self.frame(vec![Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: self.mods,
+            }]);
+        }
+    }
+
+    /// A left-button drag between two screen points.
+    fn drag(&mut self, from: Pos2, to: Pos2) {
+        self.frame(vec![Event::PointerMoved(from)]);
+        let mods = self.mods;
+        let button = move |pos, pressed| Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: mods,
+        };
+        self.frame(vec![button(from, true)]);
+        self.frame(vec![Event::PointerMoved(to)]);
+        self.frame(vec![button(to, false)]);
+    }
+}
+
+/// Start followed by `n` waits in a chain, like a long script setup.
+fn long_chain(n: usize) -> Script {
+    let mut s = Script::blank();
+    let mut prev = "n1".to_string();
+    for i in 0..n {
+        let id = s.add(wait(), 312.0 + 244.0 * i as f64, -26.0);
+        s.connect(&prev, Port::Out, &id);
+        prev = id;
+    }
+    s
+}
+
+#[test]
+fn a_node_on_top_is_clicked_before_the_port_of_one_underneath() {
+    // A new node lands on the view's middle, often on top of older nodes;
+    // clicking it must select it, not start a wire from a port below it.
+    let mut rig = Rig::new(long_chain(3));
+    let under = rig.script.nodes.last().unwrap().id.clone();
+    let port = {
+        let n = rig.script.node(&under).unwrap();
+        rig.geo().out_port(n, Port::Out)
+    };
+    let top = rig.script.add(wait(), n_x(&rig, &under) + 100.0, -26.0);
+    rig.frame(Vec::new());
+    assert!(
+        rig.geo()
+            .rect(rig.script.node(&top).unwrap())
+            .contains(port)
+    );
+    let at = rig.canvas.to_screen(rig.canvas.view, port);
+    rig.canvas.selected.clear();
+    rig.click_at(at);
+    assert_eq!(rig.canvas.selected, BTreeSet::from([top]));
+}
+
+fn n_x(rig: &Rig, id: &str) -> f64 {
+    rig.script.node(id).unwrap().pos[0]
+}
+
+#[test]
+fn zoomed_out_a_click_inside_a_node_selects_it_not_its_port() {
+    // The port's grab zone is 9 screen pixels, which at a low zoom is most
+    // of a node's width; inside the node only the port itself counts.
+    let mut rig = Rig::new(chain().0);
+    rig.canvas.zoom = 0.18;
+    rig.canvas.fit_pending = false;
+    let a = rig.script.node("n2").unwrap().clone();
+    let r = rig.geo().rect(&a);
+    let inside = pos2(r.right() - 40.0, r.center().y);
+    assert_eq!(
+        rig.canvas.hit(&rig.script, &rig.geo(), inside),
+        Hit::Node("n2".into())
+    );
+    // Just outside the edge, the port still answers.
+    let outside = pos2(r.right() + 20.0, r.center().y);
+    assert_eq!(
+        rig.canvas.hit(&rig.script, &rig.geo(), outside),
+        Hit::OutPort("n2".into(), Port::Out)
+    );
+}
+
+#[test]
+fn ctrl_drag_ctrl_c_click_elsewhere_ctrl_v_pastes_where_the_pointer_is() {
+    let mut rig = Rig::new(chain().0);
+    let rect = |rig: &Rig, id: &str| {
+        let r = rig.geo().rect(rig.script.node(id).unwrap());
+        rig.canvas.rect_to_screen(rig.canvas.view, r)
+    };
+    let (ra, rb) = (rect(&rig, "n2"), rect(&rig, "n3"));
+    // Ctrl+drag a band round both nodes.
+    rig.mods = Modifiers::COMMAND;
+    rig.drag(ra.min - vec2(8.0, 8.0), rb.max + vec2(8.0, 8.0));
+    assert_eq!(
+        rig.canvas.selected,
+        BTreeSet::from(["n2".to_string(), "n3".to_string()])
+    );
+    // Ctrl+C with the pointer still over the canvas.
+    rig.event(Event::Copy);
+    let text = rig
+        .copied
+        .clone()
+        .expect("Ctrl+C put the block on the clipboard");
+    rig.mods = Modifiers::NONE;
+    // Click on empty canvas below the nodes, then Ctrl+V.
+    let target = pos2(ra.min.x + 30.0, rb.max.y + 120.0);
+    rig.click_at(target);
+    assert!(
+        rig.canvas.selected.is_empty(),
+        "the click cleared the selection"
+    );
+    rig.mods = Modifiers::COMMAND;
+    rig.frame(vec![Event::PointerMoved(target), Event::Paste(text)]);
+    assert_eq!(rig.script.nodes.len(), 5, "both nodes were pasted");
+    let scene = rig.canvas.to_scene(rig.canvas.view, target);
+    let grid = rig.d.n("grid") as f64;
+    let (x, y) = (
+        geo::snap(scene.x as f64, grid),
+        geo::snap(scene.y as f64, grid),
+    );
+    let (n4, n5) = (
+        rig.script.node("n4").unwrap(),
+        rig.script.node("n5").unwrap(),
+    );
+    assert_eq!(n4.pos, [x, y], "the block's top-left lands on the pointer");
+    assert_eq!(n5.pos[0] - n4.pos[0], 312.0, "the block keeps its shape");
 }

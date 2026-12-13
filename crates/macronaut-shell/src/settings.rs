@@ -18,18 +18,38 @@ use crate::atomic::write_atomic;
 /// softer cut. Anything else, Mission Control and Daylight of 2.x included,
 /// becomes [`DEFAULT_THEME`].
 pub const VALID_THEMES: [&str; 9] = [
-    "cosmic",
-    "cosmic_deep",
-    "cosmic_soft",
     "graphite",
     "graphite_deep",
     "graphite_soft",
     "ember",
     "ember_deep",
     "ember_soft",
+    "cosmic",
+    "cosmic_deep",
+    "cosmic_soft",
 ];
-/// The theme of a copy whose user never picked one.
-pub const DEFAULT_THEME: &str = "cosmic";
+/// The theme of a copy whose user never picked one (Graphite since 13 Dec
+/// 2026; it was Cosmic before).
+pub const DEFAULT_THEME: &str = "graphite";
+
+/// The Graphite theme in the shade of `theme`: `x_deep` to
+/// `graphite_deep`, `x_soft` to `graphite_soft`, anything else to
+/// `graphite`.
+pub fn graphite_shade(theme: &str) -> &'static str {
+    if theme.ends_with("_deep") {
+        "graphite_deep"
+    } else if theme.ends_with("_soft") {
+        "graphite_soft"
+    } else {
+        "graphite"
+    }
+}
+
+/// Whether `theme` is one of the Legacy (Cosmic) shades, which unlock with
+/// the first feedback sent.
+pub fn is_legacy_theme(theme: &str) -> bool {
+    theme == "cosmic" || theme.starts_with("cosmic_")
+}
 /// The two faces the window can open on.
 pub const VALID_FACES: [&str; 2] = ["basic", "advanced"];
 
@@ -233,6 +253,9 @@ settings! {
     start_delay_seconds: i64 = 0,
     /// Starters were offered once.
     starters_seeded: bool = false,
+    /// The Star Macronaut demo older builds seeded was looked for once and,
+    /// when untouched, put away in the library's `_archief`.
+    star_demo_archived: bool = false,
     /// Global start/stop toggle.
     start_stop_hotkey: String = "f8".into(),
     /// Second toggle key; empty means off.
@@ -249,8 +272,10 @@ settings! {
     guard_mode: String = "deny".into(),
     /// Case-insensitive title substrings.
     guard_titles: Vec<String> = Vec::new(),
-    /// Jitter and bowed travel.
-    human_mode: bool = false,
+    /// Jitter and bowed travel. On for a fresh profile (the maintainer, 13 Dec
+    /// 2026: "these should be the standard settings in the autoclicker");
+    /// a saved value, also a saved `false`, is kept.
+    human_mode: bool = true,
     /// Jitter in pixels.
     cursor_jitter_px: i64 = 5,
     /// Keep clicks inside a region.
@@ -306,7 +331,7 @@ settings! {
     /// Last counted ISO week.
     usage_week: String = String::new(),
     /// The once-per-copy counter assets already fetched, space-separated
-    /// (welcome and showcase events, the use answer).
+    /// (the use answer; 2.5.0-2.5.2 also kept welcome and showcase events).
     usage_once: String = String::new(),
     /// ask/on/off.
     crash_reports: String = "ask".into(),
@@ -314,26 +339,42 @@ settings! {
     launch_count: i64 = 0,
     /// The star question was asked.
     star_asked: bool = false,
-    /// The first-launch welcome, offering the showcase, was shown.
+    /// The first-launch welcome of 2.5.0-2.5.2 was shown. No longer read
+    /// (the welcome is gone); kept so the key round-trips.
     welcome_shown: bool = false,
     /// The "What do you use Macronaut for?" pop-up was shown (third launch).
     use_asked: bool = false,
-    /// Star Macronaut saw this user's star on GitHub: no star pop-up ever
-    /// again, updates included.
+    /// The Star Macronaut of 2.5.0-2.5.2 saw this user's star on GitHub: no
+    /// star pop-up ever again, updates included.
     github_starred: bool = false,
     /// The one-time "scroll to zoom in" hint on the canvas is done with:
     /// the user zoomed the canvas once.
     zoom_hint_shown: bool = false,
+    /// The user has noticed the title bar's Feedback button (hovered it a
+    /// moment, or clicked it): its one-time dot is gone for good.
+    feedback_seen: bool = false,
     /// Legacy flag, read only to migrate to `theme`.
     dark_mode: bool = true,
     /// One of [`VALID_THEMES`].
     theme: String = DEFAULT_THEME.into(),
     /// The user picked a theme.
     theme_chosen: bool = false,
+    /// The Legacy (Cosmic) appearance is open to this user: they sent
+    /// feedback once, or picked Cosmic themselves before it was locked.
+    legacy_unlocked: bool = false,
+    /// Every profile was moved to Graphite once (the maintainer, 13 Dec 2026). A
+    /// fresh profile starts on Graphite, so it never needs the move; a file
+    /// written before this key existed gets it at its next load.
+    graphite_migrated: bool = true,
     /// Playback speed multiplier.
     seq_speed: f64 = 1.0,
     /// Keep the window above others (off by default on purpose).
     always_on_top: bool = false,
+    /// The window is folded into the auto-clicker panel (compact mode).
+    compact_clicker: bool = false,
+    /// The user opened the auto-clicker once: its button stops shimmering
+    /// (the maintainer, 13 Dec 2026).
+    autoclicker_seen: bool = false,
     /// The last saved or picked script, reopened at start.
     last_sequence_path: String = String::new(),
     /// Legacy single-window x.
@@ -345,7 +386,9 @@ settings! {
     /// Legacy single-window height.
     window_h: i64 = 680,
     /// basic/advanced.
-    last_face: String = "basic".into(),
+    /// A first run opens on the canvas with the auto-clicker closed
+    /// (the maintainer, 13 Dec 2026; 2.3.7 opened Basic).
+    last_face: String = "advanced".into(),
     /// Advanced face x.
     advanced_x: i64 = -1,
     /// Advanced face y.
@@ -399,6 +442,45 @@ impl Settings {
         // A theme nobody chose follows the default wherever it moves.
         if !s.theme_chosen {
             s.theme = DEFAULT_THEME.into();
+        }
+        // Once, for every profile from before 2.5.3: Graphite, whatever the
+        // theme was, in the same Deep/Soft shade. Whoever was on Cosmic (also
+        // as the old default, a file with no theme) can go back without
+        // sending feedback first. A choice made after this sticks.
+        let migrated = data
+            .get("graphite_migrated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if !migrated {
+            let saved = data
+                .get("theme")
+                .and_then(Value::as_str)
+                .unwrap_or("cosmic");
+            if is_legacy_theme(saved) || !VALID_THEMES.contains(&saved) {
+                s.legacy_unlocked = true;
+            }
+            // An unchosen theme is on the default (Graphite) already.
+            if s.theme_chosen {
+                s.theme = graphite_shade(saved).into();
+            }
+            s.graphite_migrated = true;
+        }
+        // Cosmic became the locked Legacy look: someone who picked it keeps
+        // it, and that counts as unlocked. A look someone chose is never
+        // taken away.
+        if s.theme_chosen && is_legacy_theme(&s.theme) {
+            s.legacy_unlocked = true;
+        }
+        // Nobody sits on a locked look (a hand-edited file).
+        if is_legacy_theme(&s.theme) && !s.legacy_unlocked {
+            s.theme = DEFAULT_THEME.into();
+            s.theme_chosen = false;
+        }
+        // A file from before the shimmer: whoever left the auto-clicker open
+        // or folded into it has seen it. Anyone else sees it once.
+        if !data.contains_key("autoclicker_seen") {
+            let basic = data.get("last_face").and_then(Value::as_str) == Some("basic");
+            s.autoclicker_seen = basic || s.compact_clicker;
         }
         // A file without `last_face` was written by a release that only had
         // the canvas; that user lives on Advanced.
@@ -585,12 +667,20 @@ mod tests {
         assert_eq!(s.panic_hotkey, "esc");
         assert_eq!(s.key_hold_ms, 60);
         assert_eq!(s.crash_reports, "ask");
-        assert_eq!(s.last_face, "basic");
+        assert_eq!(s.last_face, "advanced");
         assert!(!s.always_on_top);
         assert_eq!((s.advanced_w, s.advanced_h), (980, 700));
         // Every field of the 2.3.7 dataclass, the remaster's welcome and its
-        // once-per-copy counts.
-        assert_eq!(KEYS.len(), 76);
+        // once-per-copy counts, the Legacy unlock, the Feedback button's dot,
+        // compact mode, the Auto-clicker shimmer, the put-away demo and the
+        // one-time move to Graphite.
+        assert_eq!(KEYS.len(), 82);
+        assert!(KEYS.contains(&"graphite_migrated"));
+        assert!(KEYS.contains(&"legacy_unlocked"));
+        assert!(KEYS.contains(&"feedback_seen"));
+        assert!(KEYS.contains(&"compact_clicker"));
+        assert!(KEYS.contains(&"autoclicker_seen"));
+        assert!(KEYS.contains(&"star_demo_archived"));
         assert!(KEYS.contains(&"welcome_shown"));
         assert!(KEYS.contains(&"usage_once"));
         assert!(KEYS.contains(&"use_asked"));
@@ -635,7 +725,7 @@ mod tests {
         let p = d.path().join("settings.json");
         std::fs::write(
             &p,
-            r#"{"future_key":{"a":1},"timeline_open":true,"theme":"ember","theme_chosen":true}"#,
+            r#"{"future_key":{"a":1},"timeline_open":true,"theme":"ember","theme_chosen":true,"graphite_migrated":true}"#,
         )
         .unwrap();
         let s = Settings::load(&p);
@@ -657,37 +747,155 @@ mod tests {
         let s = Settings::from_text(r#"{"dark_mode":false}"#);
         assert_eq!(
             (s.theme.as_str(), s.theme_chosen),
-            ("cosmic", false),
+            ("graphite", false),
             "there is no light theme any more"
         );
         for gone in ["mission", "daylight"] {
             let s = Settings::from_text(&format!(r#"{{"theme":"{gone}","theme_chosen":true}}"#));
             assert_eq!(
                 (s.theme.as_str(), s.theme_chosen),
-                ("cosmic", false),
+                ("graphite", false),
                 "{gone}"
             );
         }
         let s = Settings::from_text(r#"{"theme":"graphite_deep","theme_chosen":true}"#);
         assert_eq!((s.theme.as_str(), s.theme_chosen), ("graphite_deep", true));
         let s = Settings::from_text(r#"{}"#);
-        assert_eq!((s.theme.as_str(), s.theme_chosen), ("cosmic", false));
+        assert_eq!((s.theme.as_str(), s.theme_chosen), ("graphite", false));
         assert_eq!(
             s.last_face, "advanced",
             "a file without last_face is an old user"
         );
         let s = Settings::from_text(r#"{"theme":"neon","theme_chosen":true,"last_face":"weird"}"#);
-        assert_eq!(s.theme, "cosmic");
+        assert_eq!(s.theme, "graphite");
         assert_eq!(s.last_face, "advanced");
         let s =
             Settings::from_text(r#"{"theme":"mission","theme_chosen":false,"last_face":"basic"}"#);
-        assert_eq!(s.theme, "cosmic", "an unchosen theme follows the default");
+        assert_eq!(s.theme, "graphite", "an unchosen theme follows the default");
         assert_eq!(s.last_face, "basic");
         assert_eq!(
             Settings::default().last_face,
-            "basic",
-            "a first run opens Basic"
+            "advanced",
+            "a first run opens with the auto-clicker closed"
         );
+    }
+
+    #[test]
+    fn graphite_is_the_default_and_cosmic_is_locked_legacy() {
+        let fresh = Settings::default();
+        assert_eq!(fresh.theme, "graphite");
+        assert!(!fresh.legacy_unlocked);
+        assert_eq!(DEFAULT_THEME, "graphite");
+        assert!(
+            ["cosmic", "cosmic_deep", "cosmic_soft"]
+                .iter()
+                .all(|t| is_legacy_theme(t))
+        );
+        assert!(!is_legacy_theme("graphite") && !is_legacy_theme("cosmicx"));
+    }
+
+    #[test]
+    fn a_user_who_picked_cosmic_keeps_it_and_a_default_user_moves_to_graphite() {
+        for shade in ["cosmic", "cosmic_deep", "cosmic_soft"] {
+            let s = Settings::from_text(&format!(
+                r#"{{"theme":"{shade}","theme_chosen":true,"graphite_migrated":true}}"#
+            ));
+            assert_eq!(s.theme, shade, "a chosen look is never taken away");
+            assert!(
+                s.theme_chosen && s.legacy_unlocked,
+                "{shade} counts as unlocked"
+            );
+        }
+        // On Cosmic only because it was the default: moves on.
+        let s = Settings::from_text(
+            r#"{"theme":"cosmic","theme_chosen":false,"graphite_migrated":true}"#,
+        );
+        assert_eq!((s.theme.as_str(), s.legacy_unlocked), ("graphite", false));
+        // A hand-edited file cannot skip the lock.
+        let s = Settings::from_text(
+            r#"{"theme":"cosmic_soft","theme_chosen":false,"legacy_unlocked":false,"graphite_migrated":true}"#,
+        );
+        assert_eq!(s.theme, "graphite");
+        // An unlock is kept, and its theme with it.
+        let s = Settings::from_text(
+            r#"{"theme":"graphite","theme_chosen":true,"legacy_unlocked":true}"#,
+        );
+        assert!(s.legacy_unlocked);
+        let back = Settings::from_text(&s.to_text());
+        assert!(back.legacy_unlocked, "written and read back");
+    }
+
+    fn migrate(text: &str) -> Settings {
+        Settings::from_text(text)
+    }
+
+    #[test]
+    fn every_old_profile_moves_to_graphite_once_keeping_its_shade() {
+        // Cosmic, picked: Graphite in the same shade, Legacy open.
+        for (from, to) in [
+            ("cosmic", "graphite"),
+            ("cosmic_deep", "graphite_deep"),
+            ("cosmic_soft", "graphite_soft"),
+        ] {
+            let s = migrate(&format!(r#"{{"theme":"{from}","theme_chosen":true}}"#));
+            assert_eq!(s.theme, to, "{from}");
+            assert!(s.theme_chosen, "the shade stays the user's own");
+            assert!(s.legacy_unlocked, "{from}: can go back without feedback");
+            assert!(s.graphite_migrated);
+        }
+        // On Cosmic as the old default, or a file with no theme at all.
+        for text in [
+            r#"{"theme":"cosmic","theme_chosen":false}"#,
+            r#"{"launch_count":4}"#,
+        ] {
+            let s = migrate(text);
+            assert_eq!(s.theme, "graphite");
+            assert!(s.legacy_unlocked, "{text}");
+        }
+        // Ember moves too and stays free; nothing is unlocked for it.
+        let s = migrate(r#"{"theme":"ember_soft","theme_chosen":true}"#);
+        assert_eq!(
+            (s.theme.as_str(), s.legacy_unlocked),
+            ("graphite_soft", false)
+        );
+        let s = migrate(r#"{"theme":"ember","theme_chosen":true}"#);
+        assert_eq!(s.theme, "graphite");
+        // Graphite stays Graphite.
+        let s = migrate(r#"{"theme":"graphite_deep","theme_chosen":true}"#);
+        assert_eq!(
+            (s.theme.as_str(), s.legacy_unlocked),
+            ("graphite_deep", false)
+        );
+    }
+
+    #[test]
+    fn a_fresh_profile_is_graphite_and_never_needs_the_move() {
+        let s = Settings::default();
+        assert_eq!(s.theme, "graphite");
+        assert!(s.graphite_migrated, "nothing to move");
+        // Its first saved file, with a theme picked in that first session,
+        // keeps that theme on the next start.
+        let s = Settings {
+            theme: "ember_deep".into(),
+            theme_chosen: true,
+            ..Default::default()
+        };
+        let back = Settings::from_text(&s.to_text());
+        assert_eq!(back.theme, "ember_deep");
+    }
+
+    #[test]
+    fn the_move_runs_once_and_a_later_choice_sticks() {
+        let mut s = migrate(r#"{"theme":"cosmic","theme_chosen":true}"#);
+        assert_eq!(s.theme, "graphite");
+        // The user picks again after the move; the next start keeps it.
+        for pick in ["ember", "cosmic_deep"] {
+            s.theme = pick.into();
+            s.theme_chosen = true;
+            let back = Settings::from_text(&s.to_text());
+            assert_eq!(back.theme, pick, "a choice after the move sticks");
+            assert!(back.graphite_migrated);
+        }
     }
 
     #[test]

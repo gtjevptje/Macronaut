@@ -16,6 +16,8 @@ struct Window {
     app: App,
     size: egui::Vec2,
     time: f64,
+    /// What the last frame painted.
+    shapes: Vec<egui::epaint::ClippedShape>,
 }
 
 impl Window {
@@ -29,6 +31,7 @@ impl Window {
             app,
             size: vec2(w, h),
             time: 0.0,
+            shapes: Vec::new(),
         };
         win.settle();
         win
@@ -45,6 +48,25 @@ impl Window {
         let app = &mut self.app;
         let mut out = self.ctx.run_ui(input, |ui| crate::ui::draw(app, ui));
         out.textures_delta.clear();
+        self.shapes = out.shapes;
+    }
+
+    /// Where the last frame painted exactly `text`.
+    fn text_at(&self, text: &str) -> Vec<Rect> {
+        fn walk(s: &egui::Shape, text: &str, out: &mut Vec<Rect>) {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => {
+                    out.push(t.galley.rect.translate(t.pos.to_vec2()));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, text, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        for c in &self.shapes {
+            walk(&c.shape, text, &mut out);
+        }
+        out
     }
 
     fn settle(&mut self) {
@@ -107,5 +129,39 @@ fn the_smallest_window_gives_the_drawer_all_of_its_width() {
     let mut win = Window::new(560.0, 380.0);
     // The far left edge is still the drawer's rail, not the dimmed script.
     win.click(pos2(2.0, 300.0));
+    assert_eq!(win.app.ui.overlay, Overlay::Settings);
+}
+
+/// The maintainer, 13 Dec 2026: the "?" left the title bar; Settings > About has a
+/// Help button that opens the same dialog.
+#[test]
+fn about_has_the_help_button_and_it_opens_the_help() {
+    let mut win = Window::new(1280.0, 780.0);
+    let at = win.rail_entry(Section::About);
+    win.click(at);
+    assert_eq!(Section::from_index(win.app.ui.settings_tab), Section::About);
+    let help = win.text_at("Help");
+    assert_eq!(help.len(), 1, "one Help button: {help:?}");
+    win.click(help[0].center());
+    assert_eq!(win.app.ui.overlay, Overlay::Help);
+}
+
+#[test]
+fn the_title_bar_has_no_help_button() {
+    let mut win = Window::new(1280.0, 780.0);
+    win.app.open(Overlay::None);
+    win.settle();
+    let sk = Skin::new(&win.app.design, win.app.design.theme("cosmic"));
+    let y = sk.n("title_h") / 2.0;
+    let gear = 1280.0 - 3.0 * sk.n("title_btn_w") - sk.n("title_icon_btn_w") / 2.0;
+    // Where the "?" sat, left of the gear (now the Feedback button): the
+    // help does not open.
+    win.click(pos2(gear - sk.n("title_icon_btn_w"), y));
+    assert_ne!(win.app.ui.overlay, Overlay::Help);
+    win.app.ui.feedback = None;
+    win.app.open(Overlay::None);
+    win.settle();
+    // The gear itself still opens Settings (the place is right).
+    win.click(pos2(gear, y));
     assert_eq!(win.app.ui.overlay, Overlay::Settings);
 }

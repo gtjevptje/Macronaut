@@ -101,6 +101,18 @@ enum Gesture {
     },
 }
 
+/// What a node placed at a point is wired from.
+#[derive(Clone, Debug, PartialEq)]
+enum Anchor {
+    /// Dropped on this step: it goes in the column after it.
+    Onto(String),
+    /// Dropped on empty canvas with this step selected: at the point,
+    /// wired from it.
+    After(String),
+    /// At the point, wired from nothing.
+    Alone,
+}
+
 /// What a right-click was on, for the context menu.
 #[derive(Clone, Debug, PartialEq)]
 enum MenuTarget {
@@ -138,6 +150,9 @@ pub struct Canvas {
     /// The last block copied in this window, for the menus' Paste.
     clipboard: Option<edit::Clip>,
     suppress_menu: bool,
+    /// The scene point of the last press on the canvas, where Ctrl+V pastes
+    /// when the pointer is off the canvas.
+    last_click: Option<Pos2>,
     /// The screen rect the scene was last drawn into.
     view: Rect,
     /// What the canvas asked of the window since the last call.
@@ -173,6 +188,7 @@ impl Default for Canvas {
             menu_of: None,
             clipboard: None,
             suppress_menu: false,
+            last_click: None,
             view: Rect::NOTHING,
             requests: Vec::new(),
             last_added: None,
@@ -244,9 +260,9 @@ impl Canvas {
             .count()
     }
 
-    /// Adds what a palette button or the canvas menu adds. A step follows
-    /// the node added last (see [`edit::add_chained`]) and its editor
-    /// opens at once. A comment box wraps the selection when nodes are
+    /// Adds what a palette button click adds. A step follows the one
+    /// selected step, else the node added last (see
+    /// [`edit::add_chained`]), and its editor opens at once. A comment box wraps the selection when nodes are
     /// selected and `at` is `None` (a click, not a drop); otherwise a new
     /// box goes at the point and asks for its text. `at` is a scene point;
     /// `None` is the centre of the view. Returns the new id.
@@ -279,7 +295,10 @@ impl Canvas {
             });
             return id;
         }
-        let id = edit::add_chained(script, kind, point, self.last_added.as_deref(), &geo);
+        let id = match self.selected_step(script) {
+            Some(after) => edit::add_after(script, kind, Some(&after), None, &geo),
+            None => edit::add_chained(script, kind, point, self.last_added.as_deref(), &geo),
+        };
         self.last_added = Some(id.clone());
         self.select_only(&id);
         self.requests.push(Request::Edit {
@@ -289,8 +308,8 @@ impl Canvas {
         id
     }
 
-    /// [`Canvas::add`] at a screen point something was dropped on; `None`
-    /// when the point is outside the canvas.
+    /// A palette button dropped at a screen point; `None` when the point is
+    /// outside the canvas. See [`Canvas::place`].
     pub fn drop_at(
         &mut self,
         script: &mut Script,
@@ -302,7 +321,80 @@ impl Canvas {
             return None;
         }
         let at = self.to_scene(self.view, screen);
-        Some(self.add(script, kind, Some(at), d))
+        Some(self.place(script, kind, at, d))
+    }
+
+    /// Adds a node where the user put it (a drop, or Add node in the
+    /// canvas menu): dropped on a step, it goes in the column after that
+    /// step; elsewhere it lands at the point, after the one selected step
+    /// if there is one, else on its own. No editor opens: a double-click
+    /// opens it. A comment box goes at the point and asks for its text, as
+    /// [`Canvas::add`] does. Returns the new id.
+    pub fn place(&mut self, script: &mut Script, kind: Kind, at: Pos2, d: &Design) -> String {
+        if matches!(kind, Kind::Frame(_)) {
+            return self.add(script, kind, Some(at), d);
+        }
+        let geo = Geo { d };
+        let id = match self.drop_anchor(script, &geo, at) {
+            Anchor::Onto(after) => edit::add_after(script, kind, Some(&after), None, &geo),
+            Anchor::After(after) => edit::add_after(script, kind, Some(&after), Some(at), &geo),
+            Anchor::Alone => edit::add_after(script, kind, None, Some(at), &geo),
+        };
+        self.last_added = Some(id.clone());
+        self.select_only(&id);
+        id
+    }
+
+    /// The screen rect of the step a palette button dragged to screen
+    /// point `screen` would be wired from, for its highlight; `None` when
+    /// it would stand alone, is a comment box, or is off the canvas.
+    pub fn drop_target(
+        &self,
+        script: &Script,
+        kind: &Kind,
+        screen: Pos2,
+        d: &Design,
+    ) -> Option<Rect> {
+        if !kind.has_input() || !self.view.contains(screen) {
+            return None;
+        }
+        let geo = Geo { d };
+        let at = self.to_scene(self.view, screen);
+        let id = match self.drop_anchor(script, &geo, at) {
+            Anchor::Onto(id) | Anchor::After(id) => id,
+            Anchor::Alone => return None,
+        };
+        let n = script.node(&id)?;
+        Some(self.rect_to_screen(self.view, geo.rect(n)))
+    }
+
+    /// What a node dropped at scene point `at` follows: the step under
+    /// the point; else the one selected step. A step under the point that
+    /// cannot lead on (End, Go to) leaves the new node on its own.
+    fn drop_anchor(&self, script: &Script, geo: &Geo, at: Pos2) -> Anchor {
+        if let Hit::Node(id) | Hit::OutPort(id, _) = self.hit(script, geo, at) {
+            return match script.node(&id) {
+                Some(n) if !n.kind.ports().is_empty() => Anchor::Onto(id),
+                _ => Anchor::Alone,
+            };
+        }
+        self.selected_step(script)
+            .map_or(Anchor::Alone, Anchor::After)
+    }
+
+    /// The selected step when exactly one step is selected and it can
+    /// lead on; comment boxes do not count.
+    fn selected_step(&self, script: &Script) -> Option<String> {
+        let mut steps = self
+            .selected
+            .iter()
+            .filter_map(|id| script.node(id))
+            .filter(|n| shape_of(&n.kind) != NodeShape::Frame);
+        let one = steps.next()?;
+        if steps.next().is_some() || one.kind.ports().is_empty() {
+            return None;
+        }
+        Some(one.id.clone())
     }
 
     fn select_only(&mut self, id: &str) {
@@ -400,16 +492,22 @@ impl Canvas {
 
     fn hit(&self, script: &Script, geo: &Geo, p: Pos2) -> Hit {
         let d = geo.d;
-        let reach = (d.n("port_r") + 5.0).max(9.0 / self.zoom);
+        // A port is grabbed within 9 screen pixels. Inside its own node only
+        // the port itself counts, or at a low zoom the grab zone would eat
+        // the node's body.
+        let grab = d.n("port_r") + 5.0;
+        let reach = grab.max(9.0 / self.zoom);
+        // Topmost first, so a node standing on another one covers its ports
+        // as well as its body.
         for n in script.nodes.iter().rev() {
+            let body = shape_of(&n.kind) != NodeShape::Frame && geo.rect(n).contains(p);
             for port in n.kind.ports() {
-                if (geo.out_port(n, *port) - p).length() <= reach {
+                let dist = (geo.out_port(n, *port) - p).length();
+                if dist <= reach && (!body || dist <= grab) {
                     return Hit::OutPort(n.id.clone(), *port);
                 }
             }
-        }
-        for n in script.nodes.iter().rev() {
-            if shape_of(&n.kind) != NodeShape::Frame && geo.rect(n).contains(p) {
+            if body {
                 return Hit::Node(n.id.clone());
             }
         }

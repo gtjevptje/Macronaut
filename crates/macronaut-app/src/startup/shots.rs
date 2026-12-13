@@ -22,8 +22,6 @@ pub enum StartupShot {
     CrashConsent,
     /// `star`: the one-time star question.
     Star,
-    /// `welcome`: the first-launch welcome.
-    Welcome,
     /// `use-question`: "What do you use Macronaut for?" (third launch).
     UseQuestion,
     /// `recovery`: the unsaved canvas of the last session offered back.
@@ -38,12 +36,11 @@ pub enum StartupShot {
 
 impl StartupShot {
     /// Every state with its command-line name.
-    pub const ALL: [(&'static str, StartupShot); 10] = [
+    pub const ALL: [(&'static str, StartupShot); 9] = [
         ("update-available", StartupShot::UpdateAvailable),
         ("update-ready", StartupShot::UpdateReady),
         ("crash-consent", StartupShot::CrashConsent),
         ("star", StartupShot::Star),
-        ("welcome", StartupShot::Welcome),
         ("use-question", StartupShot::UseQuestion),
         ("recovery", StartupShot::Recovery),
         ("intro-early", StartupShot::IntroEarly),
@@ -101,7 +98,6 @@ pub fn apply(app: &mut App, shot: StartupShot) {
                 .push(Moment::CrashConsent { waiting: 2 });
         }
         StartupShot::Star => app.startup.moments.push(Moment::Star),
-        StartupShot::Welcome => app.startup.moments.push(Moment::Welcome),
         StartupShot::UseQuestion => app.startup.moments.push(Moment::UseQuestion),
         StartupShot::Recovery => {
             let flow = match serde_json::to_value(&app.script) {

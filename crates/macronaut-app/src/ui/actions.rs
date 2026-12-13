@@ -89,6 +89,8 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect) {
         icons::record
     })
     .pulse(recording)
+    // Dark ink like Play's, in every theme (the maintainer, 13 Dec 2026).
+    .ink(sk.d.fixed("header_ink"))
     .enabled(!app.run.busy())
     .tooltip("Capture live input into a chain of action nodes (F8/Esc to stop)")
     .show(&mut row, sk);

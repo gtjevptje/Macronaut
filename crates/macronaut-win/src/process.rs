@@ -403,6 +403,30 @@ pub fn own_window_rects() -> Vec<[i32; 4]> {
     rects
 }
 
+/// Whether the screen point `(x, y)` (physical pixels in this
+/// per-monitor-aware process) shows one of this process's windows, or a
+/// window one of them owns (a dialog, a popup). A window region counts:
+/// the folded window's cut-away parts are not ours.
+pub fn own_window_at(x: i32, y: i32) -> bool {
+    // SAFETY: only reads state.
+    let hwnd = unsafe { WindowFromPoint(POINT { x, y }) };
+    if hwnd.is_invalid() {
+        return false;
+    }
+    // SAFETY: a stale handle gives a null root owner.
+    let root = unsafe { GetAncestor(hwnd, GA_ROOTOWNER) };
+    let me = current_pid();
+    [hwnd, root].into_iter().any(|w| {
+        if w.is_invalid() {
+            return false;
+        }
+        let mut pid = 0u32;
+        // SAFETY: `pid` is writable; a stale handle gives 0.
+        unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+        pid == me
+    })
+}
+
 /// Where the window in front is: left, top, right, bottom in virtual-desktop
 /// pixels. `None` when no window is in front, it is minimised, or it is one
 /// of Macronaut's own.
