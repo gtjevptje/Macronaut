@@ -249,3 +249,5 @@ Guides, comparisons and a click speed test live on the
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="280"></a>
 </p>
+
+<p align="center"><sub>Follow Macronaut: <a href="https://www.youtube.com/@getmacronaut">YouTube</a> · <a href="https://www.tiktok.com/@getmacronaut">TikTok</a> · <a href="https://x.com/getmacronaut">X</a> · <a href="https://www.instagram.com/getmacronaut/">Instagram</a></sub></p>
