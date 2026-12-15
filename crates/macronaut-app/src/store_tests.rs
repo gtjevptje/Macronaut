@@ -227,7 +227,7 @@ fn a_first_launch_starts_with_the_auto_clicker_closed() {
 }
 
 #[test]
-fn a_fresh_profile_starts_the_auto_clicker_on_gerbens_defaults() {
+fn a_fresh_profile_starts_the_auto_clicker_on_the_maintainers_defaults() {
     let t = TempDir::new("clicker-defaults");
     let data = t.data();
     let mut a = app();
