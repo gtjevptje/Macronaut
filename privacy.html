@@ -254,12 +254,11 @@ code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.94e
     order to do its job. That is a lot to ask of somebody, so this page is
     specific rather than reassuring: it says what leaves your computer, what is
     in it, and what you can do about it.</p>
-    <p class="stamp">Last updated 6 December 2026 &middot; Macronaut 2.5.5</p>
+    <p class="stamp">Last updated 15 December 2026 &middot; Macronaut 2.5.5</p>
 
     <p class="key">There is no account, no advertising and no tracking of
     any kind. Nothing you record, type, click or see is ever transmitted.
-    Three things reach the network: the update check, an anonymous count of
-    how many copies are in use, and crash reports. Each one can be switched
+    The few things that use the network are below, and each can be turned
     off.</p>
 
     <h2>What never leaves your machine</h2>
@@ -279,7 +278,7 @@ code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.94e
           Macronaut with</li>
     </ul>
 
-    <h2>The three things that do use the network</h2>
+    <h2>What does use the network</h2>
 
     <h3>1. The update check</h3>
     <p>Macronaut asks GitHub whether there is a newer release, by fetching one
@@ -290,16 +289,9 @@ code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.94e
     off in <b>Settings</b>, and Macronaut then never contacts the network on its
     own at all: the count below stops with it.</p>
 
-    <h3>2. An anonymous count of copies in use</h3>
-    <p>Once a day, and once a week, Macronaut downloads a one-byte file from a
-    public GitHub release
-    (<a href="https://github.com/gtjevptje/macronaut-usage">gtjevptje/macronaut-usage</a>).
-    GitHub counts the downloads, and that number is how many copies were used
-    that day or that week. The request is a plain download: no identifier, no
-    query string, nothing about you or your computer, and nothing is stored on
-    your machine beyond the date of the last count. As with the update check,
-    GitHub sees the IP address it came from. Turn it off in
-    <b>Settings &rsaquo; Privacy</b>.</p>
+    <h3>2. Usage count</h3>
+    <p>An anonymous count of how many copies are in use, with nothing about
+    you or your scripts. Turn it off in <b>Settings &rsaquo; Privacy</b>.</p>
 
     <h3>3. Crash reports &mdash; only if you say yes</h3>
     <p>If Macronaut dies, it writes a report to disk. It is <b>not</b> sent
@@ -346,12 +338,11 @@ code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.94e
     substituting it would corrupt unrelated words; and it is text substitution,
     so it cannot promise to catch a name that appears in some form it has not
     been told about. This is also why you are shown the report before it goes.</p>
-    <p><b>One exception, for one script.</b> Macronaut comes with an example
-    script, Star Macronaut, that finds its way around a web page by reading the
-    screen. If that example fails, the end of its run log is sent as a report
-    without asking, so the example can be fixed. Only that script, with your
-    home folder and account name taken out as above, and no personal data.
-    Turning crash reports off stops it too.</p>
+
+    <h3>4. Feedback you send</h3>
+    <p>The feedback box sends your message, and anything you choose to attach,
+    to the same private place as crash reports. Nothing goes until you press
+    <b>Send</b>.</p>
 
 
     <h2>This website</h2>
@@ -365,8 +356,8 @@ code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.94e
     privacy statement</a>.</p>
 
     <h2>Data we hold about you</h2>
-    <p>None, unless you have e-mailed us or sent a crash report. Crash reports
-    are retained for 90 days by Sentry and then deleted automatically. If you
+    <p>None, unless you have e-mailed us or sent a crash report or feedback.
+    Those are retained for 90 days by Sentry and then deleted automatically. If you
     have written to us, we hold that e-mail. There is nothing else, no profile,
     and nothing is ever sold, rented or shared for advertising.</p>
 
