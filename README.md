@@ -9,8 +9,8 @@ doesn't. In any Windows app, without writing code.</p>
 <p align="center"><b>English</b> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.es.md">Español</a></p>
 
 <p align="center">
-  <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="320"></a>
-  <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img alt="Get Macronaut from the Microsoft Store" src="docs/store-badge.svg" width="320"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/button-download.svg" width="320"></a>
+  <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img alt="Get Macronaut from the Microsoft Store" src="docs/button-store.svg" width="320"></a>
 </p>
 
 <p align="center"><sub>No installer, no account, no runtime. The Store version installs without a Windows warning. Both update themselves.</sub></p>
@@ -248,6 +248,6 @@ Guides, comparisons and a click speed test live on the
 ---
 
 <p align="center">
-  <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="280"></a>
-  <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img alt="Get Macronaut from the Microsoft Store" src="docs/store-badge.svg" width="280"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/button-download.svg" width="280"></a>
+  <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img alt="Get Macronaut from the Microsoft Store" src="docs/button-store.svg" width="280"></a>
 </p>
