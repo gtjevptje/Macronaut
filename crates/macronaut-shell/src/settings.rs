@@ -336,6 +336,17 @@ settings! {
     /// The once-per-copy counter assets already fetched, space-separated
     /// (the use answer; 2.5.0-2.5.2 also kept welcome and showcase events).
     usage_once: String = String::new(),
+    /// The UTC day of a new copy's first start (`YYYY-MM-DD`; empty for a
+    /// copy that was updated, which never sends the return counts).
+    usage_first_day: String = String::new(),
+    /// Last ISO week a Store copy counted `week-store`.
+    usage_store_week: String = String::new(),
+    /// The UTC day each once-a-day activity event was last counted,
+    /// space-separated `event=YYYY-MM-DD`.
+    usage_daily: String = String::new(),
+    /// Activity events that happened but are not counted yet,
+    /// space-separated (`event` once per copy, `event@YYYY-MM-DD` daily).
+    usage_pending: String = String::new(),
     /// ask/on/off.
     crash_reports: String = "ask".into(),
     /// Launches so far (star question).
@@ -683,7 +694,7 @@ mod tests {
         // once-per-copy counts, the Legacy unlock, the Feedback button's dot,
         // compact mode, the Auto-clicker shimmer, the put-away demo and the
         // one-time move to Graphite.
-        assert_eq!(KEYS.len(), 84);
+        assert_eq!(KEYS.len(), 88);
         assert!(KEYS.contains(&"old_starters_retired"));
         assert!(KEYS.contains(&"graphite_migrated"));
         assert!(KEYS.contains(&"legacy_unlocked"));

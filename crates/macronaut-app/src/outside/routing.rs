@@ -53,6 +53,18 @@ pub fn bindings(s: &Settings, recording: bool, overlay_up: bool) -> Bindings {
     Bindings { main, panic }
 }
 
+/// Every key the global hook may act on, in settings form
+/// ("ctrl+shift+w"), so the window's own shortcuts leave them alone.
+pub fn taken_keys(s: &Settings) -> Vec<String> {
+    let b = bindings(s, false, false);
+    b.main
+        .iter()
+        .chain(&b.panic)
+        .map(|(_, k)| macronaut_shell::settings::canonical_hotkey(k))
+        .filter(|k| !k.is_empty())
+        .collect()
+}
+
 /// What the app is doing, as far as a hotkey cares.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Now {
@@ -194,6 +206,18 @@ mod tests {
 
     fn names(b: &[(Fired, String)]) -> Vec<&str> {
         b.iter().map(|(_, k)| k.as_str()).collect()
+    }
+
+    #[test]
+    fn taken_keys_hold_every_global_hotkey_in_settings_form() {
+        let mut s = settings();
+        s.script_hotkeys
+            .0
+            .push(("Shift+Ctrl+W".into(), "bank".into()));
+        let taken = taken_keys(&s);
+        for k in ["f8", "f9", "ctrl+f1", "ctrl+shift+w"] {
+            assert!(taken.contains(&k.to_string()), "{k} in {taken:?}");
+        }
     }
 
     #[test]

@@ -195,6 +195,9 @@ impl Canvas {
             .collect();
         frames.sort_by(|a, b| geo.rect(b).area().total_cmp(&geo.rect(a).area()));
         self.frame_heads.retain(|id, _| script.node(id).is_some());
+        // A selected box's outline goes on after every box, so a box
+        // standing over it never hides it (issue #8).
+        let mut outlined: Vec<(Rect, f32)> = Vec::new();
         for n in frames {
             let Kind::Frame(f) = &n.kind else { continue };
             let r = geo.rect(n);
@@ -215,12 +218,16 @@ impl Canvas {
             painter.rect_filled(sr, rad, with_alpha(col, alpha));
             let band = Rect::from_min_size(sr.min, vec2(sr.width(), (head * z).min(sr.height())));
             painter.rect_filled(band, top_corners(rad), col);
-            let stroke = if sel {
-                Stroke::new(d.n("node_border_w_selected"), t.c("node_selected"))
+            if sel {
+                outlined.push((sr, rad));
             } else {
-                Stroke::new(d.n("frame_border_w"), col)
-            };
-            painter.rect_stroke(sr, rad, stroke, StrokeKind::Inside);
+                painter.rect_stroke(
+                    sr,
+                    rad,
+                    Stroke::new(d.n("frame_border_w"), col),
+                    StrokeKind::Inside,
+                );
+            }
             if z >= d.n("lod_text") {
                 let ink = d.fixed("header_ink");
                 let title = if f.title().is_empty() {
@@ -261,6 +268,10 @@ impl Canvas {
                 let b = pos2(g.max.x - 3.0 * z, g.max.y - (3.0 + off) * z);
                 painter.line_segment([a, b], Stroke::new((2.0 * z).max(1.0), col));
             }
+        }
+        let stroke = Stroke::new(d.n("node_border_w_selected"), t.c("node_selected"));
+        for (sr, rad) in outlined {
+            painter.rect_stroke(sr, rad, stroke, StrokeKind::Inside);
         }
     }
 

@@ -50,6 +50,11 @@ pub enum Job {
         /// The counter assets still to fetch.
         assets: Vec<&'static str>,
     },
+    /// Count activity events (a run, the feedback box): one GET each.
+    Events {
+        /// Waiting tokens, as `usage::happened` and `usage::pending` give.
+        tokens: Vec<String>,
+    },
     /// Send what the user wrote in the Give feedback box, once.
     Feedback {
         /// The text, address and attachments.
@@ -82,6 +87,8 @@ pub enum Msg {
     Staged(Result<PathBuf, UpdateError>),
     /// The counter assets fetched.
     Counted(Vec<&'static str>),
+    /// The activity tokens counted (a final 200 each).
+    EventsCounted(Vec<String>),
     /// The feedback went (`Ok`) or why not, in words for the dialog.
     FeedbackSent(Result<(), String>),
     /// Crash reports sent and still waiting.
@@ -150,6 +157,16 @@ pub fn run_job(
                 }
             }
             send(Msg::Counted(counted));
+        }
+        Job::Events { tokens } => {
+            // Like the start's counts: a failure stays waiting for the
+            // next launch, no retry here.
+            let counted = tokens
+                .iter()
+                .filter(|t| usage::send_token(http, sleeper, t))
+                .cloned()
+                .collect();
+            send(Msg::EventsCounted(counted));
         }
         Job::Feedback { feedback, now } => {
             let scrubber = macronaut_shell::crash::scrub::Scrubber::from_env();

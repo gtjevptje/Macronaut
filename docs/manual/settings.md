@@ -60,7 +60,7 @@ If you run from source, updates only report what is available.
 ## Privacy
 
 - **Crash reports**: **Send a report when Macronaut crashes** is off until you say yes. **View pending reports** shows exactly what would be sent.
-- **Usage counter**: **Count this copy anonymously (one tiny download a day, no ID)**, on by default. Untick it to stop the count.
+- **Usage counter**: **Count this copy anonymously**, on by default. Untick it to stop the count.
 
 See [Privacy](privacy.md).
 

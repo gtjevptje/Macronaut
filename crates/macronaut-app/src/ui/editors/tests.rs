@@ -564,3 +564,36 @@ fn node_settings_draws_and_applies_nothing_without_a_tick() {
     h.key(EKey::Escape);
     assert_eq!(h.app.script, before);
 }
+
+/// Issue #9: text copied in Notepad pasted nothing into a Type step. egui
+/// only turns Ctrl+V into a paste when the window has a system clipboard,
+/// and eframe's `clipboard` feature is off once its default features are.
+/// The text fields themselves paste fine (egui handles `Event::Paste`);
+/// what was missing is the bridge to Windows, so this checks the build.
+#[test]
+fn the_window_build_keeps_the_system_clipboard_so_ctrl_v_pastes() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let manifest: toml::Table = std::fs::read_to_string(format!("{dir}/Cargo.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let features = manifest["dependencies"]["eframe"]
+        .get("features")
+        .and_then(|f| f.as_array())
+        .map(|f| f.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let defaults = manifest["dependencies"]["eframe"]
+        .get("default-features")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    assert!(
+        defaults || features.contains(&"clipboard"),
+        "eframe without its clipboard feature: Ctrl+V pastes nothing ({features:?})"
+    );
+    // The lock file says the clipboard backend is really built in.
+    let lock = std::fs::read_to_string(format!("{dir}/../Cargo.lock")).unwrap();
+    assert!(
+        lock.contains("name = \"arboard\""),
+        "no arboard in Cargo.lock: the window has no system clipboard"
+    );
+}

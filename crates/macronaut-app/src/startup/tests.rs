@@ -387,3 +387,173 @@ fn not_now_sends_nothing() {
     assert!(http.calls().is_empty());
     assert!(a.settings.use_asked, "asked once, answered or not");
 }
+
+#[test]
+fn a_new_copy_sends_its_first_start_and_remembers_it() {
+    use macronaut_shell::fakes::{FakeHttp, FakeReply};
+    use macronaut_shell::usage;
+    let http = std::sync::Arc::new(FakeHttp::new());
+    for asset in [
+        usage::DAY_ASSET,
+        usage::WEEK_ASSET,
+        usage::FIRST_START_ASSET,
+    ] {
+        http.on(&usage::count_url(asset), FakeReply::ok("ok"));
+    }
+    let facts = Facts {
+        exe: None,
+        pid: 1,
+        development: false,
+        store_managed: false,
+        installed_copy: false,
+    };
+    let ctx = egui::Context::default();
+    let mut a = app();
+    a.startup = Startup::live(facts, http.clone(), &ctx);
+    // main.rs counts the launch before the counter runs.
+    a.settings.launch_count = 1;
+    count_usage(&mut a);
+    let first = usage::count_url(usage::FIRST_START_ASSET);
+    let t0 = std::time::Instant::now();
+    while http.count(&first) == 0 {
+        assert!(t0.elapsed().as_secs() < 5, "the first start never went out");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    handle(
+        &mut a,
+        Msg::Counted(vec![usage::DAY_ASSET, usage::FIRST_START_ASSET]),
+    );
+    let now = macronaut_shell::platform::now_epoch();
+    assert!(
+        !usage::due(&a.settings, now, false, false).contains(&usage::FIRST_START_ASSET),
+        "counted once per copy"
+    );
+}
+
+/// A live app whose every counter event answers, Store build or not.
+fn every_event_app(store_managed: bool) -> (App, std::sync::Arc<macronaut_shell::fakes::FakeHttp>) {
+    use macronaut_shell::fakes::{FakeHttp, FakeReply};
+    use macronaut_shell::usage;
+    let http = std::sync::Arc::new(FakeHttp::new());
+    for e in usage::EVENTS {
+        http.on(&usage::count_url(e), FakeReply::ok("ok"));
+    }
+    let facts = Facts {
+        exe: None,
+        pid: 1,
+        development: false,
+        store_managed,
+        installed_copy: false,
+    };
+    let mut a = app();
+    a.settings.launch_count = 10;
+    a.settings.usage_day = "2026-11-01".into();
+    a.startup = Startup::live(facts, http.clone(), &egui::Context::default());
+    (a, http)
+}
+
+/// Waits until `event` was asked for `n` times.
+fn wait_for(http: &macronaut_shell::fakes::FakeHttp, event: &str, n: usize) {
+    let url = macronaut_shell::usage::count_url(event);
+    let t0 = std::time::Instant::now();
+    while http.count(&url) < n {
+        assert!(t0.elapsed().as_secs() < 5, "{event} never went out");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn a_first_clicker_run_is_sent_at_once_and_marked_on_a_200() {
+    use macronaut_shell::usage::{self, Activity};
+    let (mut a, http) = every_event_app(false);
+    count_activity(&mut a, Activity::Clicker);
+    for e in ["first-clicker", "ran", "ran-clicker"] {
+        wait_for(&http, e, 1);
+    }
+    assert_eq!(a.startup.events_inflight.len(), 3);
+    assert_ne!(a.settings.usage_pending, "", "waits until it is counted");
+    let tokens = a.startup.events_inflight.clone();
+    handle(&mut a, Msg::EventsCounted(tokens));
+    assert_eq!(a.settings.usage_pending, "");
+    assert!(a.startup.events_inflight.is_empty());
+    assert!(a.settings.usage_once.contains(usage::FIRST_CLICKER));
+    count_activity(&mut a, Activity::Clicker);
+    assert!(
+        a.startup.events_inflight.is_empty(),
+        "once per copy and day"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    assert_eq!(http.calls().len(), 3);
+}
+
+#[test]
+fn an_unsent_activity_goes_out_at_the_next_start() {
+    let (mut a, http) = every_event_app(false);
+    a.settings.usage_pending = "first-script ran-script@2026-12-03".into();
+    count_usage(&mut a);
+    wait_for(&http, "first-script", 1);
+    wait_for(&http, "ran-script", 1);
+    assert_eq!(a.startup.events_inflight.len(), 2);
+    // Not twice while it is on its way.
+    count_usage(&mut a);
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    assert_eq!(
+        http.count(&macronaut_shell::usage::count_url("first-script")),
+        1
+    );
+}
+
+#[test]
+fn a_store_copy_counts_with_the_update_check_off() {
+    use macronaut_shell::usage::Activity;
+    let (mut a, http) = every_event_app(true);
+    a.settings.auto_check_updates = false;
+    count_usage(&mut a);
+    wait_for(&http, "week-store", 1);
+    wait_for(&http, "day", 1);
+    count_activity(&mut a, Activity::Script);
+    wait_for(&http, "first-script", 1);
+    // Off with count_usage, as anywhere.
+    let (mut b, http) = every_event_app(true);
+    b.settings.count_usage = false;
+    count_usage(&mut b);
+    count_activity(&mut b, Activity::Script);
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    assert!(http.calls().is_empty());
+    assert_eq!(b.settings.usage_pending, "");
+}
+
+#[test]
+fn the_feedback_box_counts_opened_and_sent() {
+    let (mut a, http) = every_event_app(false);
+    crate::ui::feedback::open(&mut a);
+    wait_for(&http, "feedback-opened", 1);
+    crate::ui::feedback::on_sent(&mut a, Err("offline".into()));
+    crate::ui::feedback::on_sent(&mut a, Ok(()));
+    wait_for(&http, "feedback-sent", 1);
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    assert_eq!(http.calls().len(), 2, "a failed send is not counted");
+}
+
+#[test]
+fn an_inert_app_counts_no_activity() {
+    use macronaut_shell::usage::Activity;
+    let mut a = app();
+    count_activity(&mut a, Activity::Clicker);
+    crate::ui::feedback::open(&mut a);
+    assert_eq!(a.settings.usage_pending, "");
+    assert!(a.startup.events_inflight.is_empty());
+}
+
+#[test]
+fn a_store_copy_is_asked_the_use_question_with_the_update_check_off() {
+    let ctx = egui::Context::default();
+    let (mut a, _http) = every_event_app(true);
+    a.settings.launch_count = 3;
+    a.settings.auto_check_updates = false;
+    assert!(use_question::offer(&mut a, &ctx));
+    let (mut b, _http) = every_event_app(true);
+    b.settings.launch_count = 3;
+    b.settings.count_usage = false;
+    assert!(!use_question::offer(&mut b, &ctx), "the count is off");
+}

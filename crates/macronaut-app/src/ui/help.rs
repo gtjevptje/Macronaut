@@ -79,6 +79,12 @@ pub const TEXT: &[Block] = &[
     ),
     Block::Bullet("**Double-click a wire** to add a bend."),
     Block::Bullet(
+        "**Drop a wire on empty canvas** to pick the step it leads to; type the underlined letter to pick from the keyboard.",
+    ),
+    Block::Bullet(
+        "**Ctrl+Shift+letter** adds a step after the selected one, or at the pointer: **C** Click, **T** Type, **W** Wait, **D** Detect, **I** If / Else, **L** Loop, **S** Set Var, **G** Go to, **E** End.",
+    ),
+    Block::Bullet(
         "**Ctrl+C**, **Ctrl+V**, **Ctrl+D** copy, paste and duplicate; **Delete** removes.",
     ),
     Block::Bullet(

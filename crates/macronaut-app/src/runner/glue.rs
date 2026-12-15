@@ -163,6 +163,12 @@ fn launch(app: &mut App, now_ui: f64) {
                 clicks: 0,
                 started: Instant::now(),
             };
+            // It runs: the anonymous count of a first use and a used day.
+            let activity = match target {
+                RunTarget::Clicker => macronaut_shell::usage::Activity::Clicker,
+                RunTarget::Script => macronaut_shell::usage::Activity::Script,
+            };
+            crate::startup::count_activity(app, activity);
         }
         Err(e) => {
             tracing::error!(error = %e, "the run thread could not start");

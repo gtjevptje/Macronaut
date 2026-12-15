@@ -15,6 +15,8 @@ use macronaut_core::script::{Kind, Node, Port, Script};
 
 /// The help line of an empty canvas, in 2.3.7's words.
 pub const EMPTY_HELP: &str = "Add a node, record something, or load a script first.";
+/// How long the pointer rests on empty canvas before its help shows.
+pub const CANVAS_TIP_REST_S: f32 = 1.5;
 /// The canvas's own tooltip, in 2.3.7's words.
 pub const CANVAS_TIP: &str = "Drag to pan \u{b7} click empty space to deselect \u{b7} Ctrl+drag to select a region \u{b7} scroll to zoom \u{b7} right-drag a node to wire it, again to unwire";
 
@@ -32,7 +34,13 @@ impl Canvas {
     pub(super) fn trash_rect(&self, view: Rect, d: &Design) -> Rect {
         let s = d.n("trash_size");
         let m = d.n("trash_margin");
-        Rect::from_min_size(view.max - Vec2::splat(s + m), Vec2::splat(s))
+        // Left of an open run log, which is drawn over the canvas's right
+        // edge (the maintainer, 15 Dec: the bin vanished under it).
+        let right = (view.max.x - self.run.cover()).max(view.min.x + s + 2.0 * m);
+        Rect::from_min_size(
+            egui::pos2(right - s - m, view.max.y - s - m),
+            Vec2::splat(s),
+        )
     }
 
     /// Grows the scrollable part of the scene round what is on it. It
@@ -308,7 +316,25 @@ impl Canvas {
                 },
                 None => return,
             },
-            Hit::Nothing => CANVAS_TIP.to_string(),
+            Hit::Nothing => {
+                // The canvas's own help waits for a real rest and leaves on
+                // any move or press (the maintainer, 15 Dec: at the usual short
+                // delay it clung to the pointer over empty space).
+                let (still, down) = resp
+                    .ctx
+                    .input(|i| (i.pointer.time_since_last_movement(), i.pointer.any_down()));
+                if down {
+                    return;
+                }
+                if still < CANVAS_TIP_REST_S {
+                    resp.ctx
+                        .request_repaint_after(std::time::Duration::from_secs_f32(
+                            CANVAS_TIP_REST_S - still,
+                        ));
+                    return;
+                }
+                CANVAS_TIP.to_string()
+            }
             _ => return,
         };
         resp.clone().on_hover_text_at_pointer(text);

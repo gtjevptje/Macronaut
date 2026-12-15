@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The canvas's gestures and keys: pan,
 //! zoom, move, wire, marquee, resize, the scroll bars, double-click, and
-//! Delete, C, Ctrl+C / X / V / D / A.
+//! Delete, C, Ctrl+C / X / V / D / A, and Ctrl+Shift+letter to add a step
+//! (issue #7). A wire dropped on empty canvas opens the add-step menu.
 
 use super::edit::{self, Clip};
 use super::geo::{Geo, snap};
 use super::{Canvas, Gesture, Hit, MenuTarget, Request};
+use crate::ui::palette;
 use egui::{Pos2, Rect, Vec2};
-use macronaut_core::script::{Kind, Script};
+use macronaut_core::script::{Kind, Port, Script};
 use std::collections::BTreeSet;
 
 /// The canvas keys pressed this frame.
@@ -27,6 +29,8 @@ pub struct Keys {
     pub paste: Option<String>,
     /// A bare C.
     pub comment: bool,
+    /// Ctrl+Shift+letter: the palette button whose step to add.
+    pub add_step: Option<usize>,
 }
 
 impl Keys {
@@ -39,6 +43,7 @@ impl Keys {
                 matches!(e, egui::Event::Key { key: k, pressed: true, modifiers, .. }
                     if *k == key
                         && modifiers.command == command
+                        && !modifiers.shift
                         && (command || modifiers.is_none()))
             })
         };
@@ -53,6 +58,21 @@ impl Keys {
                 _ => None,
             }),
             comment: pressed(egui::Key::C, false),
+            add_step: i.events.iter().find_map(|e| match e {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if modifiers.command && modifiers.shift && !modifiers.alt => {
+                    let mut name = key.name().chars();
+                    match (name.next(), name.next()) {
+                        (Some(c), None) => palette::index_for_letter(c),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }),
         }
     }
 }
@@ -126,10 +146,14 @@ impl Canvas {
             let port = script
                 .node(&from)
                 .and_then(|n| n.kind.ports().first().copied());
-            if let (Some(port), Some(Hit::Node(to) | Hit::OutPort(to, _))) =
-                (port, scene.map(|s| self.hit(script, geo, s)))
-            {
-                edit::toggle_wire(script, &from, port, &to);
+            if let (Some(port), Some((p, s))) = (port, pos.zip(scene)) {
+                match self.hit(script, geo, s) {
+                    Hit::Node(to) | Hit::OutPort(to, _) => {
+                        edit::toggle_wire(script, &from, port, &to);
+                    }
+                    Hit::Nothing if view.contains(p) => self.open_add_menu(from, port, p, s),
+                    _ => {}
+                }
             }
         }
         if resp.double_clicked()
@@ -140,8 +164,10 @@ impl Canvas {
         // Only a text field being typed in blocks the keys. Any focused
         // widget counted before, and the canvas itself takes focus on every
         // press, so after one click Ctrl+C / V / Delete did nothing.
+        // While a menu is open its letters are its own (a bare C picks
+        // Click there, not a comment box here).
         let typing = ui.ctx().text_edit_focused();
-        if (resp.has_focus() || inside) && !typing && !self.modal {
+        if (resp.has_focus() || inside) && !typing && !self.modal && !self.menu_shown {
             self.keys(ui, &keys, over.map(|(_, at)| at), script, geo);
         }
     }
@@ -371,10 +397,13 @@ impl Canvas {
                 }
             }
             Gesture::Wire { from, port } => {
-                if let Some(Hit::Node(to) | Hit::OutPort(to, _)) =
-                    scene.map(|s| self.hit(script, geo, s))
-                {
-                    edit::toggle_wire(script, &from, port, &to);
+                let Some((p, s)) = pos.zip(scene) else { return };
+                match self.hit(script, geo, s) {
+                    Hit::Node(to) | Hit::OutPort(to, _) => {
+                        edit::toggle_wire(script, &from, port, &to);
+                    }
+                    Hit::Nothing if view.contains(p) => self.open_add_menu(from, port, p, s),
+                    _ => {}
                 }
             }
             Gesture::Marquee { press } => {
@@ -411,6 +440,41 @@ impl Canvas {
             }
             _ => {}
         }
+    }
+
+    /// A wire dropped on empty canvas at screen point `screen` (scene
+    /// point `at`): the add-step menu opens there; what is picked goes at
+    /// the point, wired from `from`'s `port`. Escape or a click outside
+    /// closes it with nothing added.
+    fn open_add_menu(&mut self, from: String, port: Port, screen: Pos2, at: Pos2) {
+        self.menu = Some(MenuTarget::Wired(from, port, at));
+        self.menu_at = screen;
+        self.open_menu_now = true;
+        self.suppress_menu = false;
+    }
+
+    /// Ctrl+Shift+letter: palette button `index`'s step goes after the one
+    /// selected step, wired from it (and on to what it led to), else at
+    /// the pointer, else in the middle of the view. It is selected, so the
+    /// next letter follows it; no editor opens.
+    pub(super) fn add_by_key(
+        &mut self,
+        script: &mut Script,
+        index: usize,
+        pointer: Option<Pos2>,
+        geo: &Geo,
+    ) -> String {
+        let kind = palette::kind_for(index);
+        let id = match self.selected_step(script) {
+            Some(after) => edit::add_after(script, kind, Some(&after), None, geo),
+            None => {
+                let at = pointer.unwrap_or_else(|| self.view_centre());
+                edit::add_after(script, kind, None, Some(at), geo)
+            }
+        };
+        self.last_added = Some(id.clone());
+        self.select_only(&id);
+        id
     }
 
     /// Double-click: a node opens its editor, a bend comes out, a comment
@@ -471,6 +535,16 @@ impl Canvas {
         }
         if keys.comment && self.has_steps_selected(script) {
             self.comment_around_selection(script, geo);
+        }
+        if let Some(index) = keys.add_step {
+            // A global hotkey on the same keys keeps them.
+            let taken = palette::ITEMS[index].letter.is_some_and(|l| {
+                let combo = format!("ctrl+shift+{}", l.to_ascii_lowercase());
+                self.reserved_hotkeys.contains(&combo)
+            });
+            if !taken {
+                self.add_by_key(script, index, pointer, geo);
+            }
         }
     }
 }

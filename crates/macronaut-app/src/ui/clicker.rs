@@ -221,13 +221,16 @@ fn draw_shimmer(ui: &Ui, sk: Skin, rect: Rect, alpha: f32) {
             v.focused == Some(false) || v.minimized == Some(true),
         )
     });
-    if !away {
-        let wait = shimmer_wait(time);
-        if wait > 0.0 {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
-        } else {
-            ctx.request_repaint();
-        }
+    // Behind another window no frames come, so a band drawn now would hang
+    // frozen mid-sweep (the maintainer, 15 Dec): draw none until the window is back.
+    if away {
+        return;
+    }
+    let wait = shimmer_wait(time);
+    if wait > 0.0 {
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
+    } else {
+        ctx.request_repaint();
     }
     let Some(u) = shimmer_at(time) else {
         return;

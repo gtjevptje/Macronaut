@@ -246,15 +246,25 @@ fn a_whole_session_runs_saves_and_quits_in_order_inside_its_folder() {
     );
     let urls: Vec<String> = s.http.calls().into_iter().map(|c| c.url).collect();
     let manifest = macronaut_shell::version::UPDATE_MANIFEST_URL.to_string();
-    // The update check once; the counter only for the day and the week.
+    // The update check once; the counter for the day, the week and, this
+    // being a new copy's first launch, its first start; and the script run
+    // of this session: a first script, a used day, a script day.
     assert_eq!(
         urls.iter().filter(|u| **u == manifest).count(),
         1,
         "{urls:?}"
     );
-    assert_eq!(urls.len(), 3, "{urls:?}");
-    assert!(urls.contains(&usage::count_url(usage::DAY_ASSET)));
-    assert!(urls.contains(&usage::count_url(usage::WEEK_ASSET)));
+    assert_eq!(urls.len(), 7, "{urls:?}");
+    for e in [
+        usage::DAY_ASSET,
+        usage::WEEK_ASSET,
+        usage::FIRST_START_ASSET,
+        usage::FIRST_SCRIPT,
+        usage::RAN,
+        usage::RAN_SCRIPT,
+    ] {
+        assert!(urls.contains(&usage::count_url(e)), "{e}: {urls:?}");
+    }
     s.note("checked");
 
     // The way out, as the close button takes it.

@@ -39,6 +39,9 @@ pub enum Action {
     DeleteNode(String),
     /// Add the palette's node number `.0` at a point.
     AddNode(usize, Pos2),
+    /// Add the palette's node number `.0` at a point, wired from a node's
+    /// port (a wire dropped on empty canvas).
+    AddWired(usize, String, Port, Pos2),
     /// A comment box round the selected steps.
     CommentAround,
     /// A new comment box at a point, asking for its text.
@@ -56,12 +59,76 @@ pub enum Item {
     Colour(String),
     /// The Add node submenu, adding at this point.
     AddNode(Pos2),
+    /// A step of the add-step menu: palette index and what picking it does.
+    Step(usize, Action),
     /// A divider.
     Separator,
 }
 
 fn entry(label: impl Into<String>, shortcut: &'static str, action: Action) -> Item {
     Item::Entry(label.into(), shortcut, action)
+}
+
+/// The palette buttons that add a step (every one but Comment), in order.
+fn steps() -> impl Iterator<Item = usize> {
+    (0..palette::ITEMS.len()).filter(|i| !matches!(palette::kind_for(*i), Kind::Frame(_)))
+}
+
+/// The entries of an add-step menu: each label with its letter
+/// underlined and its Ctrl+Shift shortcut on the right. Typing a letter
+/// (no Ctrl) while the menu shows picks that step.
+fn step_entries(ui: &mut egui::Ui, steps: &[(usize, Action)], chosen: &mut Option<Action>) {
+    for (i, action) in steps {
+        let item = &palette::ITEMS[*i];
+        let mut b = egui::Button::new(underlined(ui, item.label, item.letter));
+        if let Some(s) = palette::shortcut_text(*i) {
+            b = b.shortcut_text(s);
+        }
+        if ui.add(b).clicked() {
+            *chosen = Some(action.clone());
+            ui.close();
+        }
+    }
+    if chosen.is_some() {
+        return;
+    }
+    let typed = ui.input_mut(|input| {
+        steps
+            .iter()
+            .find(|(i, _)| {
+                palette::ITEMS[*i]
+                    .letter
+                    .and_then(|l| egui::Key::from_name(&l.to_string()))
+                    .is_some_and(|k| input.consume_key(egui::Modifiers::NONE, k))
+            })
+            .map(|(_, a)| a.clone())
+    });
+    if let Some(action) = typed {
+        *chosen = Some(action);
+        ui.close();
+    }
+}
+
+/// `label` with the first `letter` (any case) underlined.
+fn underlined(ui: &egui::Ui, label: &str, letter: Option<char>) -> egui::WidgetText {
+    let Some(at) = letter.and_then(|l| label.find(|c: char| c.eq_ignore_ascii_case(&l))) else {
+        return label.into();
+    };
+    let end = at + label[at..].chars().next().map_or(0, char::len_utf8);
+    let plain = egui::TextFormat {
+        font_id: egui::TextStyle::Button.resolve(ui.style()),
+        color: egui::Color32::PLACEHOLDER,
+        ..Default::default()
+    };
+    let under = egui::TextFormat {
+        underline: egui::Stroke::new(1.0, egui::Color32::PLACEHOLDER),
+        ..plain.clone()
+    };
+    let mut job = egui::text::LayoutJob::default();
+    job.append(&label[..at], 0.0, plain.clone());
+    job.append(&label[at..end], 0.0, under);
+    job.append(&label[end..], 0.0, plain);
+    job.into()
 }
 
 impl Canvas {
@@ -158,6 +225,9 @@ impl Canvas {
                 }
                 items
             }
+            MenuTarget::Wired(from, port, at) => steps()
+                .map(|i| Item::Step(i, Action::AddWired(i, from.clone(), *port, *at)))
+                .collect(),
             MenuTarget::Canvas(at) => {
                 let mut items = vec![Item::AddNode(*at), Item::Separator];
                 if self.has_steps_selected(script) {
@@ -211,6 +281,12 @@ impl Canvas {
             Action::AddNode(index, at) => {
                 self.place(script, palette::kind_for(index), at, d);
             }
+            Action::AddWired(index, from, port, at) => {
+                let id = edit::add_after(script, palette::kind_for(index), None, Some(at), &geo);
+                edit::toggle_wire(script, &from, port, &id);
+                self.last_added = Some(id.clone());
+                self.select_only(&id);
+            }
             Action::CommentAround => self.comment_around_selection(script, &geo),
             Action::CommentBox(at) => {
                 self.add(
@@ -233,12 +309,22 @@ impl Canvas {
         script: &mut Script,
         geo: &Geo,
     ) {
-        let mut open_now = resp.secondary_clicked();
+        self.menu_shown = false;
+        let mut open_now = resp.secondary_clicked() || std::mem::take(&mut self.open_menu_now);
         if let Some(id) = self.menu_of.take()
             && let Some(n) = script.node(&id)
         {
             self.menu = Some(MenuTarget::Node(id));
             self.menu_at = self.to_screen(view, geo.rect(n).center());
+            open_now = true;
+        }
+        if let Some(id) = self.add_menu_after.take()
+            && let Some(n) = script.node(&id)
+        {
+            let r = geo.rect(n);
+            let at = Pos2::new(r.max.x + 0.5 * r.width(), r.center().y);
+            self.menu = Some(MenuTarget::Wired(id, Port::Out, at));
+            self.menu_at = self.to_screen(view, at);
             open_now = true;
         }
         if self.suppress_menu {
@@ -258,7 +344,7 @@ impl Canvas {
         let items = self.menu_items(&target, script);
         let mut chosen: Option<Action> = None;
         let mut copy_text: Option<String> = None;
-        egui::Popup::menu(resp)
+        let shown = egui::Popup::menu(resp)
             .open_memory(set)
             .at_position(self.menu_at)
             .show(|ui| {
@@ -306,22 +392,28 @@ impl Canvas {
                                 }
                             });
                         }
+                        Item::Step(..) => {}
                         Item::AddNode(at) => {
                             ui.menu_button("Add node", |ui| {
-                                for (i, it) in palette::ITEMS.iter().enumerate() {
-                                    if matches!(palette::kind_for(i), Kind::Frame(_)) {
-                                        continue;
-                                    }
-                                    if ui.button(it.label).clicked() {
-                                        chosen = Some(Action::AddNode(i, *at));
-                                        ui.close();
-                                    }
-                                }
+                                let list: Vec<(usize, Action)> =
+                                    steps().map(|i| (i, Action::AddNode(i, *at))).collect();
+                                step_entries(ui, &list, &mut chosen);
                             });
                         }
                     }
                 }
+                let list: Vec<(usize, Action)> = items
+                    .iter()
+                    .filter_map(|i| match i {
+                        Item::Step(index, action) => Some((*index, action.clone())),
+                        _ => None,
+                    })
+                    .collect();
+                if !list.is_empty() {
+                    step_entries(ui, &list, &mut chosen);
+                }
             });
+        self.menu_shown = shown.is_some() && chosen.is_none();
         if let Some(text) = copy_text {
             resp.ctx.copy_text(text);
         }

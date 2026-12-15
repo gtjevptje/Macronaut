@@ -182,12 +182,12 @@ pub fn usage(app: &mut App, ui: &mut Ui, sk: Skin) {
             ui,
             sk,
             &mut app.settings.count_usage,
-            "Count this copy anonymously (one tiny download a day, no ID)",
+            "Count this copy anonymously",
             true,
         );
         kit::tip(
             r,
-            "Lets the maintainer see how many copies are used each day and week. Nothing about you or your computer is sent.",
+            "Helps improve Macronaut. Nothing about you, your scripts or your computer is sent.",
         );
     });
 }

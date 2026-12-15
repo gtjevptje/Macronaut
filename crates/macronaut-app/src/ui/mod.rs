@@ -149,6 +149,7 @@ fn editor(app: &mut App, ui: &mut Ui, sk: Skin, a: &layout::Areas) {
     }
     let mut well = ui.new_child(UiBuilder::new().max_rect(a.canvas));
     app.canvas.modal = app.ui.overlay != Overlay::None || app.ui.feedback.is_some();
+    app.canvas.reserved_hotkeys = crate::outside::routing::taken_keys(&app.settings);
     app.canvas.ui(&mut well, &mut app.script, &design, &theme);
     crate::canvas::requests::serve(app);
     zoom_hint::after_canvas(app);

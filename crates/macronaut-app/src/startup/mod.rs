@@ -158,6 +158,8 @@ pub struct Startup {
     pub finished: bool,
     /// The once-per-copy counter assets on their way (not fetched twice).
     pub once_inflight: Vec<&'static str>,
+    /// The activity counts on their way (not sent twice in a session).
+    pub events_inflight: Vec<String>,
 }
 
 impl Default for Startup {
@@ -176,6 +178,7 @@ impl Default for Startup {
             on_quit: Vec::new(),
             finished: false,
             once_inflight: Vec::new(),
+            events_inflight: Vec::new(),
         }
     }
 }
@@ -342,15 +345,61 @@ fn manual_check(app: &mut App) {
 }
 
 fn count_usage(app: &mut App) {
+    use macronaut_shell::usage;
     let Some(facts) = app.startup.facts.clone() else {
         return;
     };
     let now = macronaut_shell::platform::now_epoch();
-    let assets =
-        macronaut_shell::usage::due(&app.settings, now, facts.development, facts.store_managed);
+    if usage::note_first_day(
+        &mut app.settings,
+        now,
+        facts.development,
+        facts.store_managed,
+    ) {
+        save_settings(app);
+    }
+    let assets = usage::due(&app.settings, now, facts.development, facts.store_managed);
     if !assets.is_empty() {
         app.startup.spawn(Job::Usage { assets });
     }
+    // Activity counts a past session could not send.
+    let waiting = usage::pending(&app.settings, facts.development, facts.store_managed);
+    send_events(app, waiting);
+}
+
+/// Something worth a count happened (a run started, the feedback box
+/// opened, a send went): each of its events still to count waits in the
+/// settings (saved at once) and goes out now, from a background job.
+pub fn count_activity(app: &mut App, activity: macronaut_shell::usage::Activity) {
+    let Some(facts) = app.startup.facts.clone() else {
+        return;
+    };
+    let now = macronaut_shell::platform::now_epoch();
+    let added = macronaut_shell::usage::happened(
+        &mut app.settings,
+        activity,
+        now,
+        facts.development,
+        facts.store_managed,
+    );
+    if added.is_empty() {
+        return;
+    }
+    save_settings(app);
+    send_events(app, added);
+}
+
+/// Sends the activity `tokens` not already on their way.
+fn send_events(app: &mut App, tokens: Vec<String>) {
+    let tokens: Vec<String> = tokens
+        .into_iter()
+        .filter(|t| !app.startup.events_inflight.contains(t))
+        .collect();
+    if tokens.is_empty() {
+        return;
+    }
+    app.startup.events_inflight.extend(tokens.iter().cloned());
+    app.startup.spawn(Job::Events { tokens });
 }
 
 /// Fetch the once-per-copy counter asset `name` (the use answer) when it
@@ -427,17 +476,22 @@ pub fn handle(app: &mut App, msg: Msg) {
             let now = macronaut_shell::platform::now_epoch();
             let mut once = false;
             for a in assets {
+                macronaut_shell::usage::mark_asset(&mut app.settings, a, now);
                 if macronaut_shell::usage::ONCE_ASSETS.contains(&a) {
-                    macronaut_shell::usage::mark_once(&mut app.settings, a);
                     app.startup.once_inflight.retain(|n| *n != a);
                     once = true;
-                } else if a == macronaut_shell::usage::DAY_ASSET {
-                    app.settings.usage_day = macronaut_shell::clock::utc_day(now);
-                } else {
-                    app.settings.usage_week = macronaut_shell::clock::iso_week_key(now);
                 }
             }
             if once {
+                save_settings(app);
+            }
+        }
+        Msg::EventsCounted(tokens) => {
+            for t in &tokens {
+                macronaut_shell::usage::mark_token(&mut app.settings, t);
+            }
+            app.startup.events_inflight.retain(|t| !tokens.contains(t));
+            if !tokens.is_empty() {
                 save_settings(app);
             }
         }

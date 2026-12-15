@@ -149,3 +149,70 @@ fn a_finished_run_joins_the_stats_tab_and_its_keys_are_counted() {
         .map(|s| (s.keystrokes, s.end.is_some()));
     assert_eq!(last, Some((1, true)), "one key press, and an end");
 }
+
+#[test]
+fn a_run_that_starts_counts_its_first_use() {
+    use macronaut_shell::fakes::{FakeHttp, FakeReply};
+    use macronaut_shell::usage;
+    let http = std::sync::Arc::new(FakeHttp::new());
+    for e in usage::EVENTS {
+        http.on(&usage::count_url(e), FakeReply::ok("ok"));
+    }
+    let ctx = egui::Context::default();
+    let mut app = app_with(vec![Kind::Wait(Wait {
+        ms: 5.0,
+        ..Default::default()
+    })]);
+    let facts = crate::startup::Facts {
+        exe: None,
+        pid: 1,
+        development: false,
+        store_managed: false,
+        installed_copy: false,
+    };
+    app.startup = crate::startup::Startup::live(facts, http.clone(), &ctx);
+    app.run.start_script();
+    frame(&ctx, &mut app);
+    assert!(app.settings.usage_pending.contains("first-script"));
+    let t0 = Instant::now();
+    while app.run.busy() {
+        frame(&ctx, &mut app);
+        assert!(
+            t0.elapsed() < Duration::from_secs(10),
+            "the script never ended"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    app.run.start_clicker();
+    while !app.settings.usage_pending.contains("first-clicker") {
+        frame(&ctx, &mut app);
+        assert!(
+            t0.elapsed() < Duration::from_secs(10),
+            "the clicker never ran"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    app.run.stop();
+    for e in [
+        "first-script",
+        "ran-script",
+        "first-clicker",
+        "ran-clicker",
+        "ran",
+    ] {
+        let url = usage::count_url(e);
+        while http.count(&url) == 0 {
+            assert!(t0.elapsed() < Duration::from_secs(5), "{e} never went out");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    assert_eq!(http.count(&usage::count_url("ran")), 1, "once a day");
+    while app.run.busy() || app.run.handle.is_some() {
+        frame(&ctx, &mut app);
+        assert!(
+            t0.elapsed() < Duration::from_secs(10),
+            "the run never ended"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}

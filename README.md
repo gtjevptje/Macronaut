@@ -15,9 +15,9 @@ doesn't. In any Windows app, without writing code.</p>
 <p align="center"><sub>No installer, no account, no runtime. It updates itself.</sub></p>
 
 <p align="center">
-  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://gtjevptje.github.io/Macronaut/badges/latest.svg?v=2.5.4"></a>
-  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="release date" src="https://gtjevptje.github.io/Macronaut/badges/released.svg?v=2.5.4"></a>
-  <a href="https://github.com/gtjevptje/Macronaut/releases"><img alt="downloads" src="https://gtjevptje.github.io/Macronaut/badges/downloads.svg?v=2.5.4"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://gtjevptje.github.io/Macronaut/badges/latest.svg?v=2.5.5"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="release date" src="https://gtjevptje.github.io/Macronaut/badges/released.svg?v=2.5.5"></a>
+  <a href="https://github.com/gtjevptje/Macronaut/releases"><img alt="downloads" src="https://gtjevptje.github.io/Macronaut/badges/downloads.svg?v=2.5.5"></a>
   <img alt="written in Rust" src="https://gtjevptje.github.io/Macronaut/badges/rust.svg">
   <a href="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gtjevptje/Macronaut/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="licence: GPL-3.0-or-later" src="https://gtjevptje.github.io/Macronaut/badges/licence.svg"></a>
@@ -249,5 +249,3 @@ Guides, comparisons and a click speed test live on the
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="280"></a>
 </p>
-
-<p align="center"><sub>Follow Macronaut: <a href="https://www.youtube.com/@macronaut.autoclicker">YouTube</a> · <a href="https://www.tiktok.com/@getmacronaut">TikTok</a> · <a href="https://x.com/getmacronaut">X</a> · <a href="https://www.instagram.com/macronaut.autoclicker/">Instagram</a> · <a href="https://www.facebook.com/macronaut.autoclicker">Facebook</a></sub></p>

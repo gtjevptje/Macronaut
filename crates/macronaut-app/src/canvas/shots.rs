@@ -13,6 +13,9 @@ pub enum CanvasShot {
     Routes,
     /// `canvas-menu-node`: a node's right-click menu open.
     MenuNode,
+    /// `canvas-add-menu`: the add-step menu of a wire dropped beside a
+    /// node, with each step's letter and shortcut.
+    AddMenu,
     /// `canvas-empty`: a cleared canvas.
     Empty,
     /// `canvas-zoomed-out`: the routes script at the smallest zoom.
@@ -156,6 +159,11 @@ pub fn apply(app: &mut App, shot: CanvasShot) {
             app.script = routes_script();
             app.canvas.request_fit();
             app.canvas.open_menu_of("n5");
+        }
+        CanvasShot::AddMenu => {
+            app.script = routes_script();
+            app.canvas.request_fit();
+            app.canvas.open_add_menu_after("n4");
         }
         CanvasShot::Empty => {
             app.script = super::edit::cleared();

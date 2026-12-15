@@ -40,6 +40,10 @@ struct Rig {
     sent_mods: Modifiers,
     /// The text the canvas last put on the system clipboard.
     copied: Option<String>,
+    /// What the last frame drew, in stacking order.
+    shapes: Vec<egui::epaint::ClippedShape>,
+    /// A text field drawn over the canvas and given the keyboard, when set.
+    field: Option<String>,
 }
 
 impl Rig {
@@ -53,6 +57,8 @@ impl Rig {
             mods: Modifiers::NONE,
             sent_mods: Modifiers::NONE,
             copied: None,
+            shapes: Vec::new(),
+            field: None,
         };
         r.frame(Vec::new());
         r.frame(Vec::new());
@@ -72,9 +78,20 @@ impl Rig {
             ..Default::default()
         };
         let (canvas, script, d) = (&mut self.canvas, &mut self.script, &self.d);
+        let field = &mut self.field;
         let theme = d.theme("cosmic");
-        let mut out = self.ctx.run_ui(input, |ui| canvas.ui(ui, script, d, theme));
+        let mut out = self.ctx.run_ui(input, |ui| {
+            canvas.ui(ui, script, d, theme);
+            if let Some(text) = field.as_mut() {
+                egui::Area::new(ui.scope_id().with("rig-field"))
+                    .fixed_pos(pos2(10.0, 10.0))
+                    .show(ui.ctx(), |ui| {
+                        ui.text_edit_singleline(text).request_focus();
+                    });
+            }
+        });
         out.textures_delta.clear();
+        self.shapes = std::mem::take(&mut out.shapes);
         for cmd in &out.platform_output.commands {
             if let egui::OutputCommand::CopyText(t) = cmd {
                 self.copied = Some(t.clone());
@@ -216,6 +233,7 @@ fn labels(items: &[Item]) -> Vec<String> {
         .iter()
         .filter_map(|i| match i {
             Item::Entry(l, _, _) | Item::Colour(l) => Some(l.clone()),
+            Item::Step(i, _) => Some(crate::ui::palette::ITEMS[*i].label.to_string()),
             Item::AddNode(_) => Some("Add node".into()),
             Item::Separator => None,
         })
@@ -783,4 +801,329 @@ fn ctrl_drag_ctrl_c_click_elsewhere_ctrl_v_pastes_where_the_pointer_is() {
     );
     assert_eq!(n4.pos, [x, y], "the block's top-left lands on the pointer");
     assert_eq!(n5.pos[0] - n4.pos[0], 312.0, "the block keeps its shape");
+}
+
+/// Issue #8: a second comment box from the palette took the same size and
+/// the same spot as the first, so it hid the first one exactly. A click on
+/// the title you see then selected the box underneath (the hit test took
+/// the older of two equal boxes, the drawing put the newer on top), and
+/// its outline was painted over: no visual feedback at all.
+#[test]
+fn a_second_comment_box_from_the_palette_does_not_land_on_the_first() {
+    let mut rig = Rig::new(Script::blank());
+    let d = design();
+    let first = rig
+        .canvas
+        .add(&mut rig.script, Kind::Frame(Frame::default()), None, &d);
+    rig.canvas.take_requests();
+    let second = rig
+        .canvas
+        .add(&mut rig.script, Kind::Frame(Frame::default()), None, &d);
+    rig.canvas.take_requests();
+    let geo = rig.geo();
+    let (a, b) = (
+        geo.rect(rig.script.node(&first).unwrap()),
+        geo.rect(rig.script.node(&second).unwrap()),
+    );
+    assert_ne!(a.min, b.min, "the second box hides the first");
+    // Both titles stay in sight, so either one can be clicked.
+    assert!(b.min.y - a.min.y >= d.n("frame_title_h"), "{a:?} {b:?}");
+}
+
+/// Issue #8: of two comment boxes of the same size on one spot, the one
+/// drawn on top is the one a click on the title selects.
+#[test]
+fn of_two_equal_comment_boxes_the_click_takes_the_one_drawn_on_top() {
+    let mut s = Script::blank();
+    let older = s.add(Kind::Frame(Frame::default()), 0.0, 260.0);
+    let newer = s.add(Kind::Frame(Frame::default()), 0.0, 260.0);
+    let mut rig = Rig::new(s);
+    rig.canvas.selected.clear();
+    rig.frame(Vec::new());
+    let r = rig.geo().rect(rig.script.node(&newer).unwrap());
+    let at = pos2(r.center().x, r.min.y + 6.0);
+    assert_eq!(
+        rig.canvas.hit(&rig.script, &rig.geo(), at),
+        Hit::Frame(newer.clone()),
+        "the older box {older} is under it"
+    );
+    rig.click_at(rig.canvas.to_screen(rig.canvas.view, at));
+    assert_eq!(rig.canvas.selected, BTreeSet::from([newer]));
+}
+
+/// Issue #8: a selected comment box keeps its outline in sight when
+/// another box stands over it: the outline is painted after every box.
+#[test]
+fn a_selected_comment_box_under_another_still_shows_its_outline() {
+    let mut s = Script::blank();
+    let big = s.add(Kind::Frame(Frame::default()), 0.0, 260.0);
+    let small = s.add(Kind::Frame(Frame::default()), 26.0, 286.0);
+    if let Some(Kind::Frame(f)) = s.node_mut(&small).map(|n| &mut n.kind) {
+        f.w = 260.0;
+        f.h = 156.0;
+    }
+    let mut rig = Rig::new(s);
+    rig.canvas.selected = BTreeSet::from([big.clone()]);
+    rig.frame(Vec::new());
+    let accent = rig.d.theme("cosmic").c("node_selected");
+    let band = rig.d.fixed("frame_default");
+    let want = rig.canvas.rect_to_screen(
+        rig.canvas.view,
+        rig.geo().rect(rig.script.node(&big).unwrap()),
+    );
+    let mut flat = Vec::new();
+    fn walk<'a>(s: &'a egui::Shape, out: &mut Vec<&'a egui::Shape>) {
+        match s {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            s => out.push(s),
+        }
+    }
+    rig.shapes.iter().for_each(|c| walk(&c.shape, &mut flat));
+    let outline = flat
+        .iter()
+        .rposition(|s| {
+            matches!(s, egui::Shape::Rect(r)
+            if r.stroke.color == accent && (r.rect.center() - want.center()).length() < 2.0)
+        })
+        .expect("no outline round the selected box");
+    let last_band = flat
+        .iter()
+        .rposition(|s| matches!(s, egui::Shape::Rect(r) if r.fill == band))
+        .unwrap();
+    assert!(
+        outline > last_band,
+        "the outline ({outline}) is painted under a box ({last_band})"
+    );
+}
+// Issue #7: a wire dropped on empty canvas opens the add-step menu there,
+// its entries have accelerator letters, and Ctrl+Shift+<letter> adds a step.
+
+/// A key with modifiers, pressed with the pointer at a screen point.
+impl Rig {
+    fn key_at(&mut self, at: Pos2, key: Key, modifiers: Modifiers) {
+        self.frame(vec![Event::PointerMoved(at)]);
+        self.frame(vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }]);
+        self.frame(Vec::new());
+    }
+
+    fn port_on_screen(&self, id: &str) -> Pos2 {
+        let n = self.script.node(id).unwrap();
+        self.canvas
+            .to_screen(self.canvas.view, self.geo().out_port(n, Port::Out))
+    }
+}
+
+const CTRL_SHIFT: Modifiers = Modifiers {
+    alt: false,
+    ctrl: true,
+    shift: true,
+    mac_cmd: false,
+    command: true,
+};
+
+fn family_of(rig: &Rig, id: &str) -> macronaut_core::script::Family {
+    rig.script.node(id).unwrap().kind.family()
+}
+
+#[test]
+fn a_wire_dropped_on_empty_canvas_opens_the_add_step_menu_and_a_letter_picks() {
+    let mut rig = Rig::new(chain().0);
+    let b = "n3".to_string();
+    let (at, screen) = empty_spot(&rig);
+    // A step stays selected: the bare C of the menu must pick Click, not
+    // put a comment box round the selection.
+    rig.canvas.selected = BTreeSet::from(["n2".to_string()]);
+    rig.drag(rig.port_on_screen(&b), screen);
+    rig.frame(Vec::new());
+    assert_eq!(rig.script.nodes.len(), 3, "nothing is added before a pick");
+    assert!(
+        matches!(&rig.canvas.menu, Some(MenuTarget::Wired(f, Port::Out, p))
+            if *f == b && p.distance(at) < 1.0),
+        "{:?}",
+        rig.canvas.menu
+    );
+    assert!(rig.canvas.menu_shown, "the menu is open");
+    assert_eq!(rig.canvas.menu_at, screen, "at the drop point");
+    rig.key_at(screen, Key::C, Modifiers::NONE);
+    assert_eq!(rig.script.nodes.len(), 4, "one step, no comment box");
+    let new = rig
+        .script
+        .target(&b, Port::Out)
+        .expect("wired from the port");
+    let new = new.to_string();
+    assert_eq!(family_of(&rig, &new), macronaut_core::script::Family::Click);
+    assert!(centre_of(&rig, &new).distance(at) <= rig.d.n("grid"));
+    assert_eq!(rig.canvas.selected, BTreeSet::from([new]));
+    assert!(!rig.canvas.menu_shown, "the menu closed");
+}
+
+#[test]
+fn escape_or_a_click_outside_closes_the_wire_menu_with_no_step() {
+    let mut rig = Rig::new(chain().0);
+    let (_, screen) = empty_spot(&rig);
+    let port = rig.port_on_screen("n3");
+    rig.drag(port, screen);
+    rig.frame(Vec::new());
+    assert!(rig.canvas.menu_shown);
+    rig.key_at(screen, Key::Escape, Modifiers::NONE);
+    assert!(!rig.canvas.menu_shown, "Escape closes it");
+    // A letter after it closed adds nothing.
+    rig.key_at(screen, Key::W, Modifiers::NONE);
+
+    rig.drag(port, screen);
+    rig.frame(Vec::new());
+    assert!(rig.canvas.menu_shown);
+    rig.click_at(rig.canvas.view.min + vec2(20.0, 20.0));
+    rig.frame(Vec::new());
+    assert!(!rig.canvas.menu_shown, "a click outside closes it");
+    assert_eq!(rig.script.nodes.len(), 3, "no step was added");
+    assert_eq!(rig.script.target("n3", Port::Out), None);
+}
+
+#[test]
+fn a_wire_dropped_on_a_step_still_just_wires_it() {
+    let mut rig = Rig::new(chain().0);
+    let to = rig.canvas.rect_to_screen(
+        rig.canvas.view,
+        rig.geo().rect(rig.script.node("n2").unwrap()),
+    );
+    rig.drag(rig.port_on_screen("n3"), to.center());
+    rig.frame(Vec::new());
+    assert_eq!(rig.script.target("n3", Port::Out), Some("n2"));
+    assert!(!rig.canvas.menu_shown);
+}
+
+#[test]
+fn the_add_step_menus_show_each_steps_letter_and_shortcut() {
+    let (s, a, _) = chain();
+    let mut c = Canvas::default();
+    let items = c.menu_items(&MenuTarget::Wired(a, Port::Out, Pos2::ZERO), &s);
+    let shown: Vec<(String, char, String)> = items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Step(i, _) => Some((
+                crate::ui::palette::ITEMS[*i].label.to_string(),
+                crate::ui::palette::ITEMS[*i].letter?,
+                crate::ui::palette::shortcut_text(*i)?,
+            )),
+            _ => None,
+        })
+        .collect();
+    let want = [
+        ("Click", 'C'),
+        ("Type", 'T'),
+        ("Wait", 'W'),
+        ("Detect", 'D'),
+        ("If / Else", 'I'),
+        ("Loop", 'L'),
+        ("Set Var", 'S'),
+        ("Go to", 'G'),
+        ("End", 'E'),
+    ];
+    assert_eq!(shown.len(), want.len(), "{shown:?}");
+    for ((label, letter, shortcut), (wl, wc)) in shown.iter().zip(want) {
+        assert_eq!((label.as_str(), *letter), (wl, wc));
+        assert_eq!(shortcut, &format!("Ctrl+Shift+{wc}"));
+    }
+}
+
+#[test]
+fn ctrl_shift_letter_adds_after_the_selected_step_wired_to_it() {
+    let mut rig = Rig::new(chain().0);
+    let (a, b) = ("n2".to_string(), "n3".to_string());
+    rig.canvas.selected = BTreeSet::from([a.clone()]);
+    let at = rig.canvas.view.center();
+    rig.key_at(at, Key::W, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 4);
+    let new = rig.script.target(&a, Port::Out).unwrap().to_string();
+    assert_ne!(new, b);
+    assert_eq!(family_of(&rig, &new), macronaut_core::script::Family::Wait);
+    assert_eq!(rig.script.target(&new, Port::Out), Some(b.as_str()));
+    assert_eq!(rig.canvas.selected, BTreeSet::from([new.clone()]));
+    // Again: the chain grows from the new step, so letters can be typed
+    // one after another.
+    rig.key_at(at, Key::C, CTRL_SHIFT);
+    let next = rig.script.target(&new, Port::Out).unwrap().to_string();
+    assert_eq!(
+        family_of(&rig, &next),
+        macronaut_core::script::Family::Click
+    );
+    assert!(rig.canvas.take_requests().is_empty(), "no editor pops up");
+}
+
+#[test]
+fn ctrl_shift_letter_with_nothing_selected_adds_at_the_pointer() {
+    let mut rig = Rig::new(chain().0);
+    let (at, screen) = empty_spot(&rig);
+    rig.key_at(screen, Key::T, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 4);
+    let new = rig.script.nodes.last().unwrap().id.clone();
+    assert_eq!(family_of(&rig, &new), macronaut_core::script::Family::Type);
+    assert!(centre_of(&rig, &new).distance(at) <= rig.d.n("grid"));
+    assert!(
+        !rig.script
+            .wires
+            .iter()
+            .any(|w| w.to == new || w.from == new)
+    );
+}
+
+#[test]
+fn ctrl_shift_d_and_a_add_a_step_not_duplicate_or_select_all() {
+    let mut rig = Rig::new(chain().0);
+    rig.canvas.selected = BTreeSet::from(["n2".to_string()]);
+    let at = rig.canvas.view.center();
+    rig.key_at(at, Key::D, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 4, "one Detect, no duplicate");
+    let new = rig.canvas.selected.iter().next().unwrap().clone();
+    assert_eq!(
+        family_of(&rig, &new),
+        macronaut_core::script::Family::Detect
+    );
+    rig.key_at(at, Key::Z, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 4, "Z has no step: it is redo");
+}
+
+#[test]
+fn ctrl_shift_letters_sleep_while_typing_or_when_a_global_hotkey_owns_them() {
+    let mut rig = Rig::new(chain().0);
+    let at = rig.canvas.view.center();
+    rig.canvas.reserved_hotkeys = vec!["ctrl+shift+w".into()];
+    rig.key_at(at, Key::W, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 3, "a global hotkey keeps its key");
+    rig.key_at(at, Key::C, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 4, "other letters still work");
+
+    rig.field = Some(String::new());
+    rig.frame(Vec::new());
+    rig.frame(Vec::new());
+    assert!(rig.ctx.text_edit_focused());
+    rig.key_at(at, Key::C, CTRL_SHIFT);
+    assert_eq!(rig.script.nodes.len(), 4, "typing in a field adds nothing");
+}
+
+/// The bin stays in sight beside an open run log (the maintainer, 15 Dec 2026).
+#[test]
+fn the_bin_sits_left_of_an_open_run_log() {
+    let d = design();
+    let view = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let mut c = Canvas::default();
+    let closed = c.trash_rect(view, &d);
+    assert!(closed.max.x > 900.0, "bottom-right with the log shut");
+    let w = d.s("runlog_panel_w");
+    c.run.set_cover(w);
+    let open = c.trash_rect(view, &d);
+    assert!(open.max.x <= view.max.x - w, "clear of the log: {open:?}");
+    assert_eq!(open.max.y, closed.max.y, "same height");
+    c.run.set_cover(5000.0);
+    assert!(
+        view.contains_rect(c.trash_rect(view, &d)),
+        "never off the canvas"
+    );
 }

@@ -23,6 +23,10 @@ pub struct Item {
     pub family: &'static str,
     /// What 2.3.7 called the node it adds (`action:click`, `if`, ...).
     pub emits: &'static str,
+    /// The accelerator letter (issue #7): underlined in the add-step menus,
+    /// where typing it picks the step, and Ctrl+Shift+letter on the canvas.
+    /// `None` for Comment, which is not a step.
+    pub letter: Option<char>,
 }
 
 /// The buttons: 2.3.7's nine in its order, with Set
@@ -33,62 +37,84 @@ pub const ITEMS: [Item; 10] = [
         icon: icons::mouse,
         family: "click",
         emits: "action:click",
+        letter: Some('C'),
     },
     Item {
         label: "Type",
         icon: icons::keyboard,
         family: "type",
         emits: "action:key",
+        letter: Some('T'),
     },
     Item {
         label: "Wait",
         icon: icons::clock,
         family: "wait",
         emits: "action:wait",
+        letter: Some('W'),
     },
     Item {
         label: "Detect",
         icon: icons::lens,
         family: "detect",
         emits: "action:wait_image",
+        letter: Some('D'),
     },
     Item {
         label: "If / Else",
         icon: icons::branch,
         family: "if",
         emits: "if",
+        letter: Some('I'),
     },
     Item {
         label: "Loop",
         icon: icons::loop_arrow,
         family: "loop",
         emits: "loop",
+        letter: Some('L'),
     },
     Item {
         label: "Set Var",
         icon: icons::variable,
         family: "set_var",
         emits: "set_var",
+        letter: Some('S'),
     },
     Item {
         label: "Go to",
         icon: icons::goto_arrow,
         family: "goto",
         emits: "goto",
+        letter: Some('G'),
     },
     Item {
         label: "End",
         icon: icons::stop,
         family: "end",
         emits: "end",
+        letter: Some('E'),
     },
     Item {
         label: "Comment",
         icon: icons::speech,
         family: "comment",
         emits: "frame",
+        letter: None,
     },
 ];
+
+/// "Ctrl+Shift+C": the canvas shortcut that adds button `index`'s step.
+pub fn shortcut_text(index: usize) -> Option<String> {
+    ITEMS.get(index)?.letter.map(|l| format!("Ctrl+Shift+{l}"))
+}
+
+/// The button whose accelerator letter is `letter` (any case).
+pub fn index_for_letter(letter: char) -> Option<usize> {
+    ITEMS
+        .iter()
+        .position(|i| i.letter.is_some_and(|l| l.eq_ignore_ascii_case(&letter)))
+}
 
 /// The drag-and-drop payload of a palette button: its index in [`ITEMS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,6 +183,11 @@ pub fn show(app: &mut App, ui: &mut Ui, sk: Skin, rect: Rect) -> f32 {
 
 /// 2.3.7's tooltip of a palette button.
 fn tip_for(item: &Item) -> String {
+    if item.emits == "frame" {
+        // The maintainer, 15 Dec: the wrap only happens with steps selected, which
+        // read as inconsistent while nothing said so.
+        return "Add a comment box  \u{b7}  select steps first to put it around them".into();
+    }
     format!(
         "Add a {} node  \u{b7}  drag onto the canvas to place it",
         item.label
@@ -300,6 +331,32 @@ mod tests {
     }
 
     #[test]
+    fn every_step_has_its_own_accelerator_letter_from_its_label() {
+        let mut seen = std::collections::BTreeSet::new();
+        for (i, item) in ITEMS.iter().enumerate() {
+            if matches!(kind_for(i), Kind::Frame(_)) {
+                assert_eq!(item.letter, None, "Comment is not a step");
+                continue;
+            }
+            let l = item
+                .letter
+                .unwrap_or_else(|| panic!("{} has no letter", item.label));
+            assert!(l.is_ascii_uppercase(), "{l}");
+            assert!(seen.insert(l), "{l} is used twice");
+            assert!(
+                item.label.to_ascii_uppercase().contains(l),
+                "{l} is not in {}",
+                item.label
+            );
+            // Ctrl+Shift+Z is redo.
+            assert_ne!(l, 'Z');
+            assert_eq!(index_for_letter(l.to_ascii_lowercase()), Some(i));
+            assert_eq!(shortcut_text(i), Some(format!("Ctrl+Shift+{l}")));
+        }
+        assert_eq!(seen.len(), 9);
+    }
+
+    #[test]
     fn the_labels_are_2_3_7_s_with_set_var_under_loop() {
         let labels: Vec<&str> = ITEMS.iter().map(|i| i.label).collect();
         assert_eq!(
@@ -317,5 +374,13 @@ mod tests {
                 "Comment"
             ]
         );
+    }
+
+    #[test]
+    fn the_comment_tip_says_how_to_put_a_box_around_steps() {
+        let comment = ITEMS.iter().find(|i| i.emits == "frame").unwrap();
+        assert!(tip_for(comment).contains("select steps first"));
+        let click = ITEMS.iter().find(|i| i.label == "Click").unwrap();
+        assert!(tip_for(click).starts_with("Add a Click node"));
     }
 }

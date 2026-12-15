@@ -1,0 +1,3 @@
+- Pasting text from other apps now works in every text field, thanks to your report
+- A new comment box no longer hides the one below it, and the selected box always shows its outline
+- Faster script building: drop a wire on empty space to pick the next step, type a step's letter in the menu, or press Ctrl+Shift+letter to add it

@@ -17,7 +17,8 @@ Macronaut's window is a canvas. Each **node** is one thing the script does. **Wi
 1. Click a button in **ADD NODE**, or drag one onto the canvas. A new node attaches itself to the end of the chain.
 2. **Double-click** a node to edit it.
 3. **Drag a port** (the small dot on the node's edge) onto another node to wire them. Right-drag a node onto another to wire it as well; do it again to unwire.
-4. Press **Play**.
+4. **Drop a wire on empty space** to pick the next step from a menu: it lands there, already wired. In that menu, type a step's letter to pick it (**C** Click, **T** Type, **W** Wait, **D** Detect, **I** If / Else, **L** Loop, **S** Set Var, **G** Go to, **E** End); **Esc** closes it with nothing added. **Ctrl+Shift** plus the same letter adds that step after the selected one, without the menu.
+5. Press **Play**.
 
 Canvas controls:
 
@@ -134,7 +135,7 @@ Stops the run. Wire any branch to an **End** to finish there.
 
 ### Comment
 
-A titled box behind your nodes. Drag the box and everything standing on it moves. Double-click to edit its text; right-click for **Colour**. Select several nodes and press **C** to draw a comment around them. Deleting a comment keeps the nodes inside it. A comment does nothing when the script runs.
+A titled box behind your nodes. Drag the box and everything standing on it moves. Double-click to edit its text; right-click for **Colour**. Select several nodes and press **C**, or click the **Comment** button, to draw a comment around them; with nothing selected the button puts a new box in the middle of the view. Deleting a comment keeps the nodes inside it. A comment does nothing when the script runs.
 
 ### Auto-Click
 

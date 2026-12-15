@@ -225,6 +225,7 @@ pub fn open(app: &mut App) {
     };
     b.set_kind(Kind::Bug);
     app.ui.feedback = Some(b);
+    crate::startup::count_activity(app, macronaut_shell::usage::Activity::FeedbackOpened);
 }
 
 /// What is sent for the box as it stands.
@@ -274,6 +275,9 @@ pub fn send(app: &mut App) {
 /// appearance, saved at once (an atomic write of settings.json).
 pub fn on_sent(app: &mut App, result: Result<(), String>) {
     let ok = result.is_ok();
+    if ok {
+        crate::startup::count_activity(app, macronaut_shell::usage::Activity::FeedbackSent);
+    }
     let unlocked_now = ok && !app.settings.legacy_unlocked;
     if unlocked_now {
         app.settings.legacy_unlocked = true;

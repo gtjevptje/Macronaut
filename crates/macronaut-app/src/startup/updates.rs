@@ -199,7 +199,10 @@ pub fn on_msg(
             };
             Effect::None
         }
-        Msg::Counted(_) | Msg::CrashesSent { .. } | Msg::FeedbackSent(_) => Effect::None,
+        Msg::Counted(_)
+        | Msg::EventsCounted(_)
+        | Msg::CrashesSent { .. }
+        | Msg::FeedbackSent(_) => Effect::None,
     }
 }
 

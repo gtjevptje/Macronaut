@@ -136,8 +136,18 @@ fn a_237_settings_file_loads_as_it_is_and_round_trips() {
     // hint, once-per-copy counts, the use question, the Legacy unlock, the
     // Feedback button's dot, compact mode, the Auto-clicker shimmer and its
     // first-start intro, the put-away demo, the one-time move to Graphite
-    // and the retired starters.
-    assert_eq!(back.len(), original.len() + 13);
+    // and the retired starters; and the 2.5.5 counter's first day, Store
+    // week, counted days and waiting events (all empty: an updated copy has
+    // no first day, so it never sends the return counts).
+    assert_eq!(back.len(), original.len() + 17);
+    for k in [
+        "usage_first_day",
+        "usage_store_week",
+        "usage_daily",
+        "usage_pending",
+    ] {
+        assert_eq!(back.get(k), Some(&Value::String(String::new())), "{k}");
+    }
     assert_eq!(back.get("panel_intro_done"), Some(&Value::Bool(false)));
     assert_eq!(back.get("old_starters_retired"), Some(&Value::Bool(false)));
     assert_eq!(back.get("graphite_migrated"), Some(&Value::Bool(true)));

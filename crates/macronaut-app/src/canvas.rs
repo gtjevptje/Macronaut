@@ -120,6 +120,9 @@ enum MenuTarget {
     Node(String),
     Frame(String),
     Wire(String, Port, Pos2),
+    /// A wire dropped on empty canvas: the add-step menu, whose pick goes
+    /// at the scene point, wired from the node's port.
+    Wired(String, Port, Pos2),
 }
 
 /// The canvas's state between frames.
@@ -144,12 +147,24 @@ pub struct Canvas {
     /// panel (the run log, the auto-clicker drawer) covers the rest.
     pub fit_room: Option<Rect>,
     menu: Option<MenuTarget>,
+    /// The menu was open last frame: the canvas keys wait, so a letter
+    /// typed into the add-step menu does not also act on the canvas.
+    menu_shown: bool,
+    /// Open the menu on the next draw without a right-click (a wire
+    /// dropped on empty canvas).
+    open_menu_now: bool,
+    /// The global hotkeys, in settings form ("ctrl+shift+w"): a
+    /// Ctrl+Shift+letter among them is left to its hotkey.
+    pub reserved_hotkeys: Vec<String>,
     /// Where the menu opens, screen coordinates: where the right button
     /// went down.
     menu_at: Pos2,
     /// A node whose menu opens on the next frame without a click (the
     /// screenshot run).
     menu_of: Option<String>,
+    /// A node beside which the add-step menu of a dropped wire opens on
+    /// the next frame (the screenshot run).
+    add_menu_after: Option<String>,
     /// The last block copied in this window, for the menus' Paste.
     clipboard: Option<edit::Clip>,
     suppress_menu: bool,
@@ -188,8 +203,12 @@ impl Default for Canvas {
             fit_pending: true,
             fit_room: None,
             menu: None,
+            menu_shown: false,
+            open_menu_now: false,
+            reserved_hotkeys: Vec::new(),
             menu_at: Pos2::ZERO,
             menu_of: None,
+            add_menu_after: None,
             clipboard: None,
             suppress_menu: false,
             last_click: None,
@@ -211,6 +230,13 @@ impl Canvas {
     /// had been right-clicked in its middle.
     pub fn open_menu_of(&mut self, id: &str) {
         self.menu_of = Some(id.to_string());
+    }
+
+    /// Opens, on the next frame, the add-step menu as if a wire from `id`'s
+    /// output had been dropped on the empty canvas to its right (the
+    /// screenshot run).
+    pub fn open_add_menu_after(&mut self, id: &str) {
+        self.add_menu_after = Some(id.to_string());
     }
 
     /// A new script is on the canvas: fit it on the next frame and forget
@@ -291,7 +317,11 @@ impl Canvas {
                 return id;
             }
             let size = geo.size(&Node::new("", kind, 0.0, 0.0));
-            let id = edit::add_frame(script, point - size / 2.0, &geo);
+            let id = edit::add_frame(
+                script,
+                edit::free_frame_spot(script, point - size / 2.0, &geo),
+                &geo,
+            );
             self.select_only(&id);
             self.requests.push(Request::Edit {
                 id: id.clone(),
@@ -523,12 +553,15 @@ impl Canvas {
         }
         // Frames answer only on their title band and resize grip; the body
         // is see-through, so what stands on it stays clickable. Smaller
-        // boxes sit in front of bigger ones.
+        // boxes sit in front of bigger ones and, of two the same size, the
+        // newer one, as `draw_frames` paints them (issue #8: the click took
+        // the box hidden underneath).
         let mut frames: Vec<&Node> = script
             .nodes
             .iter()
             .filter(|n| shape_of(&n.kind) == NodeShape::Frame)
             .collect();
+        frames.reverse();
         frames.sort_by(|a, b| geo.rect(a).area().total_cmp(&geo.rect(b).area()));
         for n in frames {
             let r = geo.rect(n);

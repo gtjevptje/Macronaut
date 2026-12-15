@@ -98,6 +98,11 @@ impl RunView {
         self.cover_right = right.max(0.0);
     }
 
+    /// How much of the canvas's right edge the open run log covers.
+    pub fn cover(&self) -> f32 {
+        self.cover_right
+    }
+
     /// Take one of the run's events, seen at `now`.
     pub fn apply(&mut self, ev: &Event, script: &Script, now: f64) {
         match ev {

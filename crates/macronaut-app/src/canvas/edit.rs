@@ -394,6 +394,23 @@ pub fn add_frame(script: &mut Script, at: Pos2, geo: &Geo) -> String {
     )
 }
 
+/// Where a new comment box with its corner at `at` can go without lying
+/// exactly on one already there: a grid step down and right per box in the
+/// way, so every title stays in sight (issue #8: a second box from the
+/// palette hid the first one).
+pub fn free_frame_spot(script: &Script, at: Pos2, geo: &Geo) -> Pos2 {
+    let grid = geo.d.n("grid") as f64;
+    let mut p = [snap(at.x as f64, grid), snap(at.y as f64, grid)];
+    while script
+        .nodes
+        .iter()
+        .any(|n| matches!(n.kind, Kind::Frame(_)) && n.pos == p)
+    {
+        p = [p[0] + grid, p[1] + grid];
+    }
+    Pos2::new(p[0] as f32, p[1] as f32)
+}
+
 /// The script Clear leaves: a Start node and nothing else.
 pub fn cleared() -> Script {
     let mut s = Script::blank();
