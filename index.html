@@ -114,6 +114,8 @@ header{border-bottom:1px solid var(--border); background:rgba(10,8,24,.85);
 .hero p.lead{font-size:clamp(17px,2.1vw,21px); color:var(--muted);
   max-width:640px; margin:0 auto 30px}
 .hero .cta{justify-content:center}
+.store-badge{display:inline-flex; line-height:0}
+.store-badge img{height:62px; width:auto}
 .under{margin-top:18px; font-size:14px; color:var(--muted)}
 /* Collapsed by default: the people who check a hash go looking for it, and
    everyone else is trying to reach the button above it. */
@@ -269,6 +271,7 @@ footer .row nav{margin-left:auto; display:flex; gap:20px; flex-wrap:wrap}
   injected keys.</p>
   <div class="cta">
     <a class="btn btn-primary btn-lg" href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe">Download free for Windows</a>
+    <a class="store-badge" href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img src="assets/store-badge.svg" width="227" height="62" alt="Get it from Microsoft"></a>
     <a class="btn btn-lg" href="#features">See what it can do</a>
   </div>
   <p class="under">Windows 10 &amp; 11 · one 18 MB file · nothing to install ·
@@ -281,7 +284,8 @@ footer .row nav{margin-left:auto; display:flex; gap:20px; flex-wrap:wrap}
        button, and never scroll back to the one sentence that would have got
        them past it. An unsigned .exe is the single biggest conversion leak
        there is, and the mitigation only works where the decision is made. -->
-  <p class="under heads-up">Windows will say <b>“Windows protected your PC”</b>
+  <p class="under heads-up">The Store version installs without a warning. The
+  download: Windows will say <b>“Windows protected your PC”</b>
   on first run. It says that for any app without a signing certificate —
   click <b>More info</b>, then <b>Run anyway</b>. Would rather check first?
   <a href="https://github.com/gtjevptje/Macronaut">Read the source</a> — all of it is public, and
@@ -420,7 +424,8 @@ footer .row nav{margin-left:auto; display:flex; gap:20px; flex-wrap:wrap}
       terms of service, and using it against them can cost you your account.
       That is your call to make — please read their rules first.</p>
       <p style="margin-bottom:0"><b>Windows will warn you on first run.</b>
-      Macronaut is not code-signed yet, so SmartScreen shows <i>"Windows
+      The <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3">Microsoft Store version</a> installs without a warning.
+      The download is not code-signed yet, so SmartScreen shows <i>"Windows
       protected your PC"</i> for new downloads. Click <b>More info → Run
       anyway</b>. You do not have to take my word for any of it:
       <a href="https://github.com/gtjevptje/Macronaut">the source is public</a>, and you can build the
