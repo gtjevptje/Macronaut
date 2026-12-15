@@ -28,6 +28,8 @@ pub enum ShotState {
     Default,
     /// The auto-clicker drawer open.
     Clicker,
+    /// Compact mode: the window folded into the auto-clicker panel.
+    ClickerCompact,
     /// The Library panel open.
     Library,
     /// The run log panel open.
@@ -100,6 +102,7 @@ impl ShotState {
         Some(match name {
             "default" => ShotState::Default,
             "clicker" => ShotState::Clicker,
+            "clicker-compact" => ShotState::ClickerCompact,
             "library" => ShotState::Library,
             "runlog" => ShotState::Runlog,
             "running" => ShotState::Running,
@@ -170,6 +173,10 @@ pub fn apply(app: &mut App, state: ShotState) {
     match state {
         ShotState::Default | ShotState::ZoomHint => {}
         ShotState::Clicker => app.ui.drawer_open = true,
+        ShotState::ClickerCompact => {
+            app.ui.drawer_open = true;
+            app.ui.fold = crate::ui::compact::Fold::at_start(true);
+        }
         ShotState::Library => {
             crate::shot_fixtures::library(app);
             app.open(Overlay::Library);
@@ -325,6 +332,16 @@ pub fn step(app: &mut App, ctx: &egui::Context) {
         return;
     };
     shot.frames += 1;
+    // `MACRONAUT_SHOT_SCALE=1.6`: draws the whole window larger, natively
+    // (a Store picture of the small compact panel, without upscaling).
+    if shot.frames == 1
+        && let Some(s) = std::env::var("MACRONAUT_SHOT_SCALE")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|s| (0.5..=4.0).contains(s))
+    {
+        ctx.set_zoom_factor(s);
+    }
     if shot.frames == 2
         && let Some(z) = shot.zoom
     {
@@ -362,6 +379,7 @@ mod tests {
         for name in [
             "default",
             "clicker",
+            "clicker-compact",
             "library",
             "runlog",
             "running",
@@ -453,6 +471,7 @@ mod tests {
         vec![
             ShotState::Default,
             ShotState::Clicker,
+            ShotState::ClickerCompact,
             ShotState::Library,
             ShotState::Runlog,
             ShotState::Running,

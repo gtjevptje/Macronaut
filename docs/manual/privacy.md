@@ -2,7 +2,7 @@
 
 Back to the [manual home](README.md).
 
-Macronaut listens to your keyboard and mouse input in order to do its job (recording, hotkeys), so this page says plainly what leaves your computer. The summary: nothing you record, type, click or see is ever transmitted. There is no account, no advertising and no tracking. Three things reach the network: an update check, an anonymous count of how many copies are in use, and crash reports, which ask you first.
+Macronaut listens to your keyboard and mouse input in order to do its job (recording, hotkeys), so this page says plainly what leaves your computer. The summary: nothing you record, type, click or see is ever transmitted. There is no account, no advertising and no tracking. The few things that use the network are below, and each can be turned off.
 
 ## What never leaves your computer
 
@@ -20,9 +20,9 @@ Macronaut asks GitHub whether a newer release exists, by fetching one small file
 
 You can turn it off: **Settings & Stats**, **Updates**, untick **Check for updates automatically**. Then Macronaut never contacts the network on its own (the usage count below stops too).
 
-### 2. The anonymous usage count
+### 2. Usage count
 
-Once a day (and once a week) Macronaut sends one short request to a private counter the maintainer runs on Google Apps Script. The request names only the event, `day` or `week`, and the counter adds one to that total; only the maintainer can see the totals. The answer to the "What do you use Macronaut for?" question is counted the same way, once per copy. The request carries no ID and nothing about you or your computer. As with any website, Google can see the IP address it came from; the counter itself neither sees nor stores it. If it fails, nothing is retried until the next start.
+An anonymous count of how many copies are in use, with nothing about you or your scripts.
 
 Turn it off in **Settings & Stats**, **Privacy**, untick **Count this copy anonymously**. It is also off whenever the automatic update check is off.
 
@@ -42,6 +42,10 @@ A report never contains your scripts, your keystrokes, mouse positions, clipboar
 Your Windows account name often shows up in file paths. Macronaut replaces your home folder with `%HOME%` and your account name with `%USER%` before the report is written to disk, so the unredacted version is never stored, let alone sent. That is text substitution, so it cannot promise to catch every form of a name. This is why you can read each report before it goes.
 
 Your scripts' runs are never sent.
+
+### 4. Feedback you send
+
+The feedback box sends your message, and anything you choose to attach, to the same private place as crash reports. Nothing goes until you press **Send**.
 
 ## This manual and the website
 
