@@ -8,7 +8,7 @@ Current version: 2.5.5. One portable .exe of about 18 MB with nothing else to in
 - Scripts: steps on a canvas wired together (Click, Move, Drag, Scroll, Type text, key presses, Wait, Detect, If / Else, Loop, Set Var, Go to, End, Comment). Record clicks and keystrokes into an editable script, or build one by hand.
 - Detect: wait for an image, for text read with the OCR built into Windows, or for a pixel colour, then click it or branch on the result.
 - Three input modes for programs and games that ignore ordinary input: standard, SendInput scancodes, and the Interception kernel driver (installed separately).
-- Example scripts in the library: Auto-clicker, Idle movement, Star Macronaut.
+- Example scripts in the library: Auto-clicker, Idle movement.
 - Many online games forbid automation; check a game's rules first.
 - Not code-signed: Windows SmartScreen warns on first run (More info, then Run anyway).
 
