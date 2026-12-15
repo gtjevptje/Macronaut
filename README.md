@@ -10,9 +10,10 @@ doesn't. In any Windows app, without writing code.</p>
 
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="320"></a>
+  <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img alt="Get it from Microsoft" src="docs/store-badge.svg" width="212"></a>
 </p>
 
-<p align="center"><sub>No installer, no account, no runtime. It updates itself.</sub></p>
+<p align="center"><sub>No installer, no account, no runtime. The Store version installs without a Windows warning. Both update themselves.</sub></p>
 
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest"><img alt="latest release" src="https://gtjevptje.github.io/Macronaut/badges/latest.svg?v=2.5.5"></a>
@@ -181,11 +182,11 @@ Yes, all of it, under the GNU GPL v3. Every line that goes into the download is 
 
 ## Privacy
 
-There are no accounts. Scripts run entirely on your machine. What can leave it:
-the update check; an anonymous count of how many copies are used each day and
-week (one tiny download, no identifier, off in Settings › Privacy); crash
-reports, only if you agree to them; and feedback, only when you send it. A
-crash report carries the error, the version and which step was running, never
+There are no accounts. Scripts run entirely on your machine, and nothing you
+record, type or see is ever sent. The update check and an anonymous count of
+how many copies are in use, with nothing about you or your scripts, can each be
+turned off in Settings. Crash reports go only if you agree, and
+feedback only when you send it. A crash report carries the error, the version and which step was running, never
 your scripts, your keystrokes or anything on screen.
 
 The [full privacy policy](https://gtjevptje.github.io/Macronaut/privacy.html) says exactly what is sent
@@ -248,4 +249,5 @@ Guides, comparisons and a click speed test live on the
 
 <p align="center">
   <a href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img alt="Download Macronaut for Windows" src="docs/download-button.svg" width="280"></a>
+  <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img alt="Get it from Microsoft" src="docs/store-badge.svg" width="185"></a>
 </p>

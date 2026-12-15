@@ -24,6 +24,8 @@ allow = [
   "Ubuntu-font-1.0",
   "Unicode-3.0",
   "Unlicense",
+  # Boost (clipboard-win, error-code: the clipboard behind pasting, 2.5.5).
+  "BSL-1.0",
   # The root certificate list bundled for update checks (webpki-roots): a
   # permissive data licence.
   "CDLA-Permissive-2.0",
