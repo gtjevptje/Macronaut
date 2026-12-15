@@ -120,6 +120,20 @@ header.top{position:sticky; top:0; z-index:30; background:rgba(17,19,24,.88);
 .hero{padding:84px 0 0; text-align:center}
 .hero-head > *{margin-left:auto; margin-right:auto}
 .hero h1{max-width:15ch}
+.hero h1{font-weight:700; letter-spacing:-.015em; line-height:1.06}
+.hero h1.headline{max-width:none; font-size:clamp(46px,7vw,104px); line-height:1.04}
+.grad{background:linear-gradient(90deg,#a78bff,#5aa8ff); -webkit-background-clip:text; background-clip:text; color:transparent}
+.hsub{font-size:clamp(17px,1.7vw,21px); color:var(--muted); margin:-6px auto 30px; max-width:40ch}
+.cta .pb{display:inline-flex; align-items:center; gap:14px; padding:0 30px 0 26px; height:68px; min-width:290px;
+  border-radius:999px; color:#fff; text-decoration:none; font-family:var(--display); transition:transform .12s}
+.cta .pb:hover{transform:translateY(-2px)}
+.pb .ic{width:28px; height:30px; flex:none}
+.pb.dl{background:linear-gradient(135deg,#9b7bff,#5b3fe0); box-shadow:0 8px 24px -6px rgba(91,63,224,.6), inset 0 1px 0 rgba(255,255,255,.25)}
+.pb.st{background:linear-gradient(135deg,#2a2c36,#101117); box-shadow:0 8px 24px -8px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.14)}
+.pb .t{display:flex; flex-direction:column; align-items:flex-start; line-height:1.05; text-align:left}
+.pb .big{font-weight:800; font-size:21px; letter-spacing:-.02em}
+.pb .small{font-weight:500; font-size:13px; opacity:.8; margin-bottom:3px}
+@media(max-width:600px){.cta .pb{width:100%; max-width:340px}}
 .hero p.lead{font-size:clamp(18px,1.7vw,21px); color:var(--muted); max-width:52ch; margin-bottom:30px}
 .hero .cta{justify-content:center; margin:40px 0 18px}
 .under{margin:0 auto 10px; font-size:14px; color:var(--muted); max-width:62ch}
@@ -448,8 +462,8 @@ pre code{background:none; border:0; padding:0}
     <p>One 18 MB file for Windows 10 and 11, with nothing to
     install, no account and no advertising.</p>
     <div class="cta" style="margin:22px 0">
-      <a class="store-badge" href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><img src="assets/download-button.svg" width="284" height="62" alt="Download Macronaut for Windows"></a>
-      <a class="store-badge" href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><img src="assets/store-button.svg" width="284" height="62" alt="Get Macronaut from the Microsoft Store"></a>
+      <a class="pb dl" href="https://github.com/gtjevptje/Macronaut/releases/latest/download/Macronaut.exe"><svg class="ic" viewBox="0 0 28 28" aria-hidden="true"><g fill="currentColor"><rect width="13" height="13" rx="1.5"/><rect x="15" width="13" height="13" rx="1.5"/><rect y="15" width="13" height="13" rx="1.5"/><rect x="15" y="15" width="13" height="13" rx="1.5"/></g></svg><span class="t"><span class="small">Download free for</span><span class="big">Windows</span></span></a>
+      <a class="pb st" href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><svg class="ic" viewBox="0 0 34 41" aria-hidden="true"><path d="M10 11V8a7 7 0 0 1 14 0v3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M1 11h32l-1.5 27a2 2 0 0 1-2 2H4.5a2 2 0 0 1-2-2Z" fill="#fff"/><rect x="8.5" y="16.5" width="8" height="8" fill="#F25022"/><rect x="17.5" y="16.5" width="8" height="8" fill="#7FBA00"/><rect x="8.5" y="25.5" width="8" height="8" fill="#00A4EF"/><rect x="17.5" y="25.5" width="8" height="8" fill="#FFB900"/></svg><span class="t"><span class="small">Get it from the</span><span class="big">Microsoft Store</span></span></a>
       <a class="btn btn-lg" href="https://gtjevptje.github.io/Macronaut/auto-clicker.html">The auto clicker</a>
     </div>
     <p class="under heads-up" style="margin-left:0;text-align:left">Windows will
