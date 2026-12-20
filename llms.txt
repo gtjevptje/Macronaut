@@ -22,6 +22,16 @@ Current version: 2.5.5. One portable .exe of about 18 MB with nothing else to in
 - [OP Auto Clicker alternative](https://gtjevptje.github.io/Macronaut/op-auto-clicker-alternative.html): the same plain clicker layout, plus steps that react to the screen
 - [Auto key presser](https://gtjevptje.github.io/Macronaut/auto-key-presser.html): tap, hold, hold down and release keys, key combinations, and keys in games
 - [Auto clicker with image recognition](https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html): wait for a picture of a button and click it where it is; text (Windows OCR) and pixel checks too
+- [Macro recorder](https://gtjevptje.github.io/Macronaut/macro-recorder.html): record mouse and keyboard once, replay it, and edit the recording step by step
+- [Mouse jiggler](https://gtjevptje.github.io/Macronaut/mouse-jiggler.html): keep Windows from locking or sleeping by moving the pointer a pixel every minute
+- [Auto clicker for idle games](https://gtjevptje.github.io/Macronaut/idle-game-auto-clicker.html): click, and take the next level-up when its button appears, with a Detect step in a loop
+- [Pulover's Macro Creator alternative](https://gtjevptje.github.io/Macronaut/pulovers-macro-creator-alternative.html): record, edit and react to the screen without AutoHotkey underneath; what Pulover's does better
+- [Jitbit Macro Recorder alternative](https://gtjevptje.github.io/Macronaut/jitbit-macro-recorder-alternative.html): a free, open-source recorder with an editable canvas; what Jitbit does better
+- [GS Auto Clicker alternative](https://gtjevptje.github.io/Macronaut/gs-auto-clicker-alternative.html): the same plain clicker, plus keys, editable recordings and clicks where a picture appears
+- [Speed AutoClicker alternative](https://gtjevptje.github.io/Macronaut/speed-autoclicker-alternative.html): clicks that react to the screen, plus keys and recording; what Speed AutoClicker does better
+- [Is Macronaut safe?](https://gtjevptje.github.io/Macronaut/is-macronaut-safe.html): the SmartScreen warning, antivirus, the SHA-256, the source, and what uses the network
+- [Download](https://gtjevptje.github.io/Macronaut/download.html): the current version, the .exe, installer, Microsoft Store and winget, the SHA-256 and the requirements
+- [Auto clicker not working in a game](https://gtjevptje.github.io/Macronaut/auto-clicker-not-working.html): seven fixes: input backend, cursor glide, key hold time, typing, administrator, focus, speed
 - [Privacy](https://gtjevptje.github.io/Macronaut/privacy.html): what leaves your computer and what never does
 
 ## Download and source

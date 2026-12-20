@@ -69,7 +69,7 @@
    instead of on it. Display face Bricolage Grotesque (OFL, self-hosted in
    assets/fonts), body in the system UI face. */
 @font-face{font-family:"Bricolage Grotesque"; font-style:normal; font-display:swap;
-  font-weight:200 800; font-stretch:75% 100%;
+  font-weight:200 800; font-stretch:88% 100%;
   src:url("assets/fonts/bricolage-grotesque.woff2") format("woff2")}
 :root{
   --bg:#111318; --bg2:#15171c; --panel:#1b1e24; --panel2:#22252d; --hover:#2a2e37;
@@ -165,6 +165,14 @@ header.top{position:sticky; top:0; z-index:30; background:rgba(17,19,24,.88);
 .under{margin:0 auto 10px; font-size:14px; color:var(--muted); max-width:62ch}
 .heads-up{font-size:13.5px; line-height:1.55}
 .heads-up b{font-weight:600}
+/* SEO row B3: a phone visitor gets a note instead of a download that cannot
+   run there. CSS only: no script, no detection, nothing collected. */
+.phone-note{display:none}
+@media (max-width:700px) and (pointer:coarse){
+  .phone-note{display:block; margin:14px auto 14px; max-width:46ch; padding:14px 16px;
+    border:1px solid var(--line); border-radius:12px; background:var(--panel);
+    font-size:14.5px; line-height:1.5; color:var(--text); text-align:left}
+  .phone-note b{color:var(--accent)}}
 .more-dl{max-width:62ch; font-size:13.5px; color:var(--muted); text-align:left; margin-top:4px}
 .more-dl > summary{display:block; text-align:center; cursor:pointer; padding:4px 0; font-size:13.5px;
   font-weight:500; color:var(--muted); text-decoration:underline dotted; text-underline-offset:4px}
@@ -356,6 +364,26 @@ pre code{background:none; border:0; padding:0}
 .page-end h2{margin-top:0}
 @media (max-width:560px){.page-end{padding:24px}}
 </style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "BreadcrumbList",
+ "itemListElement": [
+  {
+   "@type": "ListItem",
+   "position": 1,
+   "name": "Macronaut",
+   "item": "https://gtjevptje.github.io/Macronaut/"
+  },
+  {
+   "@type": "ListItem",
+   "position": 2,
+   "name": "Free auto clicker for Windows",
+   "item": "https://gtjevptje.github.io/Macronaut/auto-clicker.html"
+  }
+ ]
+}
+</script>
 </head>
 <body>
 
@@ -390,6 +418,7 @@ pre code{background:none; border:0; padding:0}
       <a class="pb st" href="https://apps.microsoft.com/detail/9NBJNC1GD9L3"><svg class="ic" viewBox="0 0 34 41" aria-hidden="true"><path d="M10 11V8a7 7 0 0 1 14 0v3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M1 11h32l-1.5 27a2 2 0 0 1-2 2H4.5a2 2 0 0 1-2-2Z" fill="#fff"/><rect x="8.5" y="16.5" width="8" height="8" fill="#F25022"/><rect x="17.5" y="16.5" width="8" height="8" fill="#7FBA00"/><rect x="8.5" y="25.5" width="8" height="8" fill="#00A4EF"/><rect x="17.5" y="25.5" width="8" height="8" fill="#FFB900"/></svg><span class="t"><span class="small">Get it from the</span><span class="big">Microsoft Store</span></span></a>
       <a class="btn btn-lg" href="https://gtjevptje.github.io/Macronaut/click-speed-test.html">Test your click speed</a>
     </div>
+    <p class="phone-note"><b>On a phone?</b> Macronaut runs on Windows PCs. On your PC, search <b>Macronaut</b> in the <a href="https://apps.microsoft.com/detail/9NBJNC1GD9L3">Microsoft Store</a>, or open this page there.</p>
     <p class="under heads-up" style="margin-left:0;text-align:left">Windows will
     say <b>&ldquo;Windows protected your PC&rdquo;</b> on first run — click
     <b>More info</b>, then <b>Run anyway</b>. There is a straight answer about
@@ -511,17 +540,19 @@ pre code{background:none; border:0; padding:0}
     <p>The other half is technical: some games ignore ordinary injected input
     entirely, so nothing happens. Macronaut has three input modes for that —
     ordinary injection, SendInput scancodes, and an Interception kernel driver
-    that presents as a real keyboard — switchable in Settings when the first
-    one has no effect.</p>
+    that presents as a real keyboard — switchable in Settings when the first one has no effect. If none of them
+    helps, there are <a href="https://gtjevptje.github.io/Macronaut/auto-clicker-not-working.html">seven fixes to
+    work down</a>.</p>
 
     <h2 id="when-a-clicker-is-not-enough">When a clicker is not enough</h2>
     <p>An auto clicker repeats one thing on a timer. Sooner or later a job needs
-    more: click <em>here</em>, wait for something to appear, type a line, click
+    more: click <em>here</em>, react when something appears, type a line, click
     <em>there</em>. That is the other half of Macronaut, the canvas right behind
     the auto-clicker panel — record what you do once and it becomes an editable script,
     or drag the steps onto a canvas and wire them together. It can
-    <a href="https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html">find a picture on screen and click it where it is</a>, read text on screen with Windows&rsquo; own OCR, and branch on what
-    it finds.</p>
+    <a href="https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html">find a picture on screen and click it where it is</a>, read text on screen with Windows&rsquo; own OCR, and branch on what it finds.
+    In an <a href="https://gtjevptje.github.io/Macronaut/idle-game-auto-clicker.html">idle game</a> that means
+    clicking and taking the next level-up the moment it appears.</p>
     <p>You never have to go near it. The auto clicker is one click away, and
     it does not change the script on the canvas, nor the canvas it.</p>
     <p>Need keys rather than clicks? The same app is an
@@ -540,7 +571,11 @@ pre code{background:none; border:0; padding:0}
     <p>If you came here from AutoHotkey, there is a
     <a href="https://gtjevptje.github.io/Macronaut/autohotkey-alternative.html">side-by-side comparison</a>,
     including what AutoHotkey still does better. If you came from TinyTask,
-    <a href="https://gtjevptje.github.io/Macronaut/tinytask-alternative.html">that comparison is here</a>.</p>
+    <a href="https://gtjevptje.github.io/Macronaut/tinytask-alternative.html">that comparison is here</a>. There
+    are side-by-sides with <a href="https://gtjevptje.github.io/Macronaut/gs-auto-clicker-alternative.html">GS Auto
+    Clicker</a> and <a href="https://gtjevptje.github.io/Macronaut/speed-autoclicker-alternative.html">Speed
+    AutoClicker</a> too, and a straight answer to
+    <a href="https://gtjevptje.github.io/Macronaut/is-macronaut-safe.html">is Macronaut safe?</a></p>
 
     <h2 id="questions">Questions</h2>
     <div class="faq">
@@ -594,17 +629,27 @@ pre code{background:none; border:0; padding:0}
         <li><a href="https://gtjevptje.github.io/Macronaut/auto-clicker.html">Auto clicker</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/auto-key-presser.html">Auto key presser</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html">Click on an image</a></li>
-        <li><a href="https://gtjevptje.github.io/Macronaut/click-speed-test.html">Click speed test</a></li></ul></div>
+        <li><a href="https://gtjevptje.github.io/Macronaut/click-speed-test.html">Click speed test</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/macro-recorder.html">Macro recorder</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/mouse-jiggler.html">Mouse jiggler</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/idle-game-auto-clicker.html">Idle games</a></li></ul></div>
       <div><h3>Compare</h3><ul>
         <li><a href="https://gtjevptje.github.io/Macronaut/autohotkey-alternative.html">vs AutoHotkey</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/tinytask-alternative.html">vs TinyTask</a></li>
-        <li><a href="https://gtjevptje.github.io/Macronaut/op-auto-clicker-alternative.html">vs OP Auto Clicker</a></li></ul></div>
+        <li><a href="https://gtjevptje.github.io/Macronaut/op-auto-clicker-alternative.html">vs OP Auto Clicker</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/pulovers-macro-creator-alternative.html">vs Pulover&rsquo;s Macro Creator</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/jitbit-macro-recorder-alternative.html">vs Jitbit Macro Recorder</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/gs-auto-clicker-alternative.html">vs GS Auto Clicker</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/speed-autoclicker-alternative.html">vs Speed AutoClicker</a></li></ul></div>
       <div><h3>Project</h3><ul>
         <li><a href="https://gtjevptje.github.io/Macronaut/">Home</a></li>
         <li><a href="https://github.com/gtjevptje/Macronaut">GitHub</a></li>
         <li><a href="https://github.com/gtjevptje/Macronaut">Source code</a></li>
         <li><a href="https://github.com/gtjevptje/Macronaut/releases">Release notes</a></li>
-        <li><a href="https://gtjevptje.github.io/Macronaut/privacy.html">Privacy</a></li></ul></div>
+        <li><a href="https://gtjevptje.github.io/Macronaut/privacy.html">Privacy</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/is-macronaut-safe.html">Is it safe?</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/download.html">Download</a></li>
+        <li><a href="https://gtjevptje.github.io/Macronaut/auto-clicker-not-working.html">Not working?</a></li></ul></div>
     </div>
     <div class="colophon">Macronaut 2.5.5 &middot; Last updated: <time datetime="2026-12-15">15 December 2026</time> &middot; &copy; 2026 gtjevptje &middot;
       <a href="mailto:macronaut.app@gmail.com">macronaut.app@gmail.com</a></div>
