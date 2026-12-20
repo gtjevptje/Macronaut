@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free Auto Clicker for Windows 10 &amp; 11 — no ads, no installer</title>
-<meta name="description" content="A free auto clicker for Windows 10 and 11. Set the interval, pick the button, choose how many clicks, press Start. One file, nothing to install, no account, no ads. Includes the honest answers about antivirus warnings and game bans.">
+<title>Free Auto Clicker for Windows 10 &amp; 11, No Ads</title>
+<meta name="description" content="A free auto clicker for Windows 10 and 11: set the interval, pick the button, press Start. One file, no install, no account, no ads, open source.">
 <link rel="canonical" href="https://gtjevptje.github.io/Macronaut/auto-clicker.html">
 <meta name="theme-color" content="#111318">
 <link rel="icon" href="https://gtjevptje.github.io/Macronaut/favicon.ico" sizes="32x32">
@@ -15,9 +15,13 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Macronaut">
 <meta property="og:title" content="A free auto clicker for Windows that is one file and no ads">
-<meta property="og:description" content="Interval, button, how many times, Start. Plus the two things every auto clicker page skips: why antivirus complains, and how to stop it once it is running.">
+<meta property="og:description" content="A free auto clicker for Windows 10 and 11: set the interval, pick the button, press Start. One file, no install, no account, no ads, open source.">
 <meta property="og:url" content="https://gtjevptje.github.io/Macronaut/auto-clicker.html">
 <meta property="og:image" content="https://gtjevptje.github.io/Macronaut/assets/social-card.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Macronaut, the free auto clicker and macro recorder for Windows">
+<meta name="twitter:image:alt" content="Macronaut, the free auto clicker and macro recorder for Windows">
 <meta name="twitter:card" content="summary_large_image">
 
 <script type="application/ld+json">
@@ -280,7 +284,7 @@ footer{margin-top:130px; border-top:1px solid var(--border); background:var(--bg
 .foot{display:grid; grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr)); gap:40px}
 @media (max-width:900px){.foot{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){.foot{grid-template-columns:1fr}}
-.foot h4{font:600 12px/1 var(--body); letter-spacing:.1em; text-transform:uppercase;
+.foot h3{font:600 12px/1 var(--body); letter-spacing:.1em; text-transform:uppercase;
   color:var(--text); margin:0 0 14px}
 .foot ul{list-style:none; margin:0; padding:0}
 .foot li{margin:0 0 9px}
@@ -391,7 +395,7 @@ pre code{background:none; border:0; padding:0}
     <b>More info</b>, then <b>Run anyway</b>. There is a straight answer about
     why, <a href="#virus">further down</a>.</p>
       </div>
-      <img class="shot-p" src="assets/auto-clicker.png" width="1920" height="1080"
+      <img class="shot-p" src="assets/auto-clicker.png" width="1920" height="1080" srcset="assets/auto-clicker-960.webp 960w, assets/auto-clicker-1366.webp 1366w, assets/auto-clicker.png 1920w" sizes="(max-width: 1200px) 100vw, 1200px"
          alt="The Macronaut window with the Auto-clicker panel open: a click interval in hours, minutes, seconds and milliseconds, a Left or Right button, at the cursor or a picked spot, a repeat count, and a Start button with F8 on it."
          loading="lazy">
     </div>
@@ -399,6 +403,21 @@ pre code{background:none; border:0; padding:0}
 </div>
 <div class="wrap page">
   <article>
+    <h2 id="what-it-can-do">What it can do</h2>
+    <div class="tblwrap"><table class="cmp">
+      <thead><tr><th>You want</th><th>Macronaut</th></tr></thead>
+      <tbody>
+        <tr><td>Click interval</td><td>Hours down to milliseconds, or as fast as it can</td></tr>
+        <tr><td>Mouse button</td><td>Left or right</td></tr>
+        <tr><td>Where it clicks</td><td>At the cursor, or a spot you pick</td></tr>
+        <tr><td>How long</td><td>Until you stop it, or a set number of clicks</td></tr>
+        <tr><td>Start and stop</td><td>F8 starts and stops; Esc stops anything</td></tr>
+        <tr><td>Keys instead of clicks</td><td>Yes, see the <a href="https://gtjevptje.github.io/Macronaut/auto-key-presser.html">auto key presser</a></td></tr>
+        <tr><td>Click a button wherever it shows up</td><td>Yes, with <a href="https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html">image recognition</a></td></tr>
+        <tr><td>Price, ads, account</td><td>Free, no ads, no account</td></tr>
+      </tbody>
+    </table></div>
+
     <h2 id="setting-it-up">Setting it up</h2>
     <ol class="steps">
       <li><b>Run the file and open the auto-clicker.</b> Nothing is installed.
@@ -500,11 +519,15 @@ pre code{background:none; border:0; padding:0}
     more: click <em>here</em>, wait for something to appear, type a line, click
     <em>there</em>. That is the other half of Macronaut, the canvas right behind
     the auto-clicker panel — record what you do once and it becomes an editable script,
-    or drag the steps onto a canvas and wire them together. It can wait for an
-    image, read text on screen with Windows&rsquo; own OCR, and branch on what
+    or drag the steps onto a canvas and wire them together. It can
+    <a href="https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html">find a picture on screen and click it where it is</a>, read text on screen with Windows&rsquo; own OCR, and branch on what
     it finds.</p>
     <p>You never have to go near it. The auto clicker is one click away, and
     it does not change the script on the canvas, nor the canvas it.</p>
+    <p>Need keys rather than clicks? The same app is an
+    <a href="https://gtjevptje.github.io/Macronaut/auto-key-presser.html">auto key presser</a> too. Want
+    to know how fast you click by hand first? Try the
+    <a href="https://gtjevptje.github.io/Macronaut/click-speed-test.html">click speed test</a>.</p>
 
     <h2 id="other-free-auto-clickers">Other free auto clickers</h2>
     <p>There are several, some of them long-established and perfectly good.
@@ -567,16 +590,16 @@ pre code{background:none; border:0; padding:0}
         <a class="brand" href="https://gtjevptje.github.io/Macronaut/"><img src="assets/img/logo-64.png" srcset="assets/img/logo-64.png 2x, assets/img/logo-96.png 3x" width="30" height="30" alt="">Macronaut</a>
         <p>A free, open-source auto clicker and visual macro recorder that reacts to the screen.</p>
       </div>
-      <div><h4>Use it for</h4><ul>
+      <div><h3>Use it for</h3><ul>
         <li><a href="https://gtjevptje.github.io/Macronaut/auto-clicker.html">Auto clicker</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/auto-key-presser.html">Auto key presser</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/image-recognition-auto-clicker.html">Click on an image</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/click-speed-test.html">Click speed test</a></li></ul></div>
-      <div><h4>Compare</h4><ul>
+      <div><h3>Compare</h3><ul>
         <li><a href="https://gtjevptje.github.io/Macronaut/autohotkey-alternative.html">vs AutoHotkey</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/tinytask-alternative.html">vs TinyTask</a></li>
         <li><a href="https://gtjevptje.github.io/Macronaut/op-auto-clicker-alternative.html">vs OP Auto Clicker</a></li></ul></div>
-      <div><h4>Project</h4><ul>
+      <div><h3>Project</h3><ul>
         <li><a href="https://gtjevptje.github.io/Macronaut/">Home</a></li>
         <li><a href="https://github.com/gtjevptje/Macronaut">GitHub</a></li>
         <li><a href="https://github.com/gtjevptje/Macronaut">Source code</a></li>
