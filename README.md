@@ -172,6 +172,14 @@ AutoHotkey is a scripting language, and a good one — if you are willing to lea
 
 Often, yes — but read the warning further down this page first, because many online games ban automation and can ban your account for it. Technically: some games ignore ordinary injected input, so Macronaut has several input backends, the lowest of which is a kernel driver that looks like a real keyboard.
 
+### Does it work in Roblox?
+
+Yes. The Auto-clicker panel does the clicking in simulators, the Idle movement
+script keeps Roblox from kicking you for being away, and a Detect step clicks a
+button only once it is on the screen. Roblox's terms forbid third-party tools
+that give you an unfair advantage, and many experiences ban auto clickers, so
+read the rules of the game you play before you leave it running.
+
 ### Does it need an internet connection?
 
 Only to check for updates, which you can turn off. Scripts run entirely on your machine.
